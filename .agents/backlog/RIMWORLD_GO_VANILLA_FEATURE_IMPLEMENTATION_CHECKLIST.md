@@ -2928,14 +2928,14 @@ substantially larger colonies and maps with lower resource usage.
 
 ## 40.5 Large-colony UX
 
--   [ ] **Pawn groups**
--   [ ] **Group work presets**
--   [ ] **Group schedules**
--   [ ] **Group allowed areas**
--   [ ] **Bulk policy assignment**
+-   [x] **Pawn groups** (2026-11-30: `application/game/pawngroup` Book, `windows/assign_groups.go`; `TestEditPawnGroup`, `TestPawnGroupCommandsApply`)
+-   [x] **Group work presets** (2026-11-30: `pawngroup` EditWorkPreset, `windows/work_presets.go`; `TestWorkPresetCommands`, `TestPawnGroupCommandsApply`)
+-   [x] **Group schedules** (2026-11-30: `windows/schedule_groups.go` Copy to group; `TestScheduleCopyToGroup`, `TestPawnGroupCommandsApply`)
+-   [x] **Group allowed areas** (2026-11-30: `pawngroup` ApplyArea with `LastArea.Skipped`; `TestAssignAreaSkipReport`, `TestPawnGroupCommandsApply`)
+-   [x] **Bulk policy assignment** (2026-11-30: `ApplyToPawns` for Outfit, Food, Medical, Area; `windows/assign_groups.go`; `TestAssignBulkPolicy`)
 -   [x] **Virtualized pawn lists** (2026-11-20 audit: ebiten/uikit/scroll.go Kit.List, ListVisible (row windowing))
 -   [x] **Aggregated alerts** (2026-11-20 audit: ebiten/hud/alerts.go group(): merged count lines e.g. %d colonists need beds)
--   [ ] **Search/filter all management screens**
+-   [x] **Search/filter all management screens** (2026-11-30: Assign, Work, Schedule and Animals; `windows/mgmt.go`; `TestAssignSearchFilters`, `TestWorkSearchAndGroupFilter`, `TestScheduleRowsFilter`, `TestAnimalsSearch`)
 
 ## 40.6 Performance acceptance
 

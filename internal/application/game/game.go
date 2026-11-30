@@ -8,6 +8,7 @@ package game
 import (
 	"fmt"
 	"rimworld-go/internal/application/game/animalstate"
+	"rimworld-go/internal/application/game/pawngroup"
 
 	"rimworld-go/internal/application/commands"
 	"rimworld-go/internal/application/game/aqua"
@@ -289,6 +290,7 @@ type WorldView struct {
 	TechLevel                 string         // RSCH-1: the colony's tech level (research.TechLevel's name; it prices projects)
 	AX                        axview.World   // AX-0 contract (zero until its owners fill it)
 	Gear                      gearview.World // GEAR-3 contract (game/outfit)
+	PawnGroups                pawngroup.View // #22 contract: pawn groups and work presets (zero until the game fills it)
 }
 
 type FoodPolicyView = viewmodel.FoodPolicyView
@@ -1089,8 +1091,9 @@ func (g *Game) world() WorldView {
 	// plant_view.go): with the view cache on, each keeps its last slice
 	// while it reads the same (PERF-002).
 	g.fillItemViews(&w)
-	fillDietView(g, &w)     // food.go (FOOD-4): food policies, days of food
-	w.Gear = outfitWorld(g) // apparel.go: game/outfit (GEAR-3)
+	fillDietView(g, &w)                           // food.go (FOOD-4): food policies, days of food
+	w.Gear = outfitWorld(g)                       // apparel.go: game/outfit (GEAR-3)
+	w.PawnGroups = g.sk.groups.View(groupHost(g)) // game/pawngroup (#22): the same slices while unchanged
 	w.SkyEvent, w.SkyEventEnds = g.incidents.SkyView(uint64(g.clock.Now()))
 	w.SkySongEnds = g.incidents.SongView(uint64(g.clock.Now()))
 	w.ClimateEvent, w.ClimateEventEnds = g.incidents.ClimateView(uint64(g.clock.Now())) // TEMP-2 (incident/climate.go)

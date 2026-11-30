@@ -95,13 +95,17 @@ func (w Assign) Launch() {
 // button rows, and the inner margin (reference: 70 above the first row, 60
 // under the last).
 func assignHeight(n int) float32 {
-	return float32(2*hudlayout.WindowPad + assignHeadH + n*AssignRowH + 2*AssignRowH + 10)
+	return float32(2*hudlayout.WindowPad + assignBarH + assignHeadH + n*AssignRowH + 2*AssignRowH + 10)
 }
 
 // size is the window's outer size: assignW wide, as tall as its colonists.
 func (w Assign) size() (float32, float32) {
 	return assignW, assignHeight(len(w.rows()))
 }
+
+// assignBarH is the toolbar above the header (assign_groups.go): the search
+// and group row, the group row, the bulk row and the area report.
+const assignBarH = assignBarRows * AssignRowH
 
 // assignRow is one colonist's row.
 type assignRow struct {
@@ -113,21 +117,32 @@ type assignRow struct {
 	pawn   game.PawnView
 }
 
-// rows lists the living colonists and their drug policies.
+// rows lists the living colonists that pass the search and the group
+// filter, with their drug policies.
 func (w Assign) rows() []assignRow {
+	out, _ := w.rowsOf()
+	return out
+}
+
+// rowsOf is rows and the number of living colonists before the filters.
+func (w Assign) rowsOf() (out []assignRow, total int) {
 	rd, known := w.sh.Env().Game.(drugPolicyReader)
-	var out []assignRow
 	for _, p := range w.sh.Pawns() {
 		if p.Status == "dead" {
 			continue
 		}
-		r := assignRow{id: p.ID, name: w.sh.PawnLabel(p), known: known, care: medcare.Policy(p.CareLevel), pawn: p}
+		total++
+		name := w.sh.PawnLabel(p)
+		if !w.rowShown(mgmtAssign, p.ID, name) {
+			continue
+		}
+		r := assignRow{id: p.ID, name: name, known: known, care: medcare.Policy(p.CareLevel), pawn: p}
 		if known {
 			r.policy = drug.Preset(rd.DrugPolicy(p.ID))
 		}
 		out = append(out, r)
 	}
-	return out
+	return out, total
 }
 
 // PresetLabel is the policy's button label ("Social drinking").
@@ -155,6 +170,9 @@ func (w Assign) body(body gfx.Rect) {
 	if !w.live() {
 		return
 	}
+	rows, total := w.rowsOf()
+	bar, body := body.SplitV(assignBarH)
+	w.toolbar(bar, len(rows), total)
 	head, rest := body.SplitV(assignHeadH)
 	cols := assignColumns(w.sh)
 	var hbuf [assignNumCols]uikit.TableCell
@@ -187,9 +205,12 @@ func (w Assign) body(body gfx.Rect) {
 		uikit.BtnOpts{Tip: w.sh.T("Allowed areas\nMake, rename, invert and delete areas. Pick a colonist's area in the Schedule tab, an animal's in the Animals tab.")}) {
 		w.sh.ManageAreas() // the Architect's area manager
 	}
-	rows := w.rows()
 	if len(rows) == 0 {
-		w.kit().Label(rest.X, rest.Y+6, w.sh.T("No colonists."), uikit.DimText())
+		msg := w.sh.T("No colonists.")
+		if total > 0 {
+			msg = w.sh.T("No colonist matches the search and the group.")
+		}
+		w.kit().Label(rest.X, rest.Y+6, msg, uikit.DimText())
 		return
 	}
 	area := w.kit().ScrollArea("assign.rows", rest, float32(len(rows)*AssignRowH), uikit.ScrollOpts{Step: AssignRowH * 2})

@@ -127,6 +127,10 @@ func (g *Game) applyOne(c command.Command) {
 		applyRenamePawn(g, c)
 	case command.SetColonistOrder:
 		g.sk.bar.Move(barColonists(g), entity.EntityID(c.Pawn), c.Count) // game/roster (CTL-011)
+	case command.EditPawnGroup, command.EditWorkPreset, command.ApplyToPawns: // game/pawngroup (#22): never expands to a group kind
+		for _, e := range g.sk.groups.Apply(c, groupHost(g)) {
+			g.applyOne(e)
+		}
 	case command.SetStoryteller:
 		g.cmdSetStoryteller(c.Name) // story.go (NG-1)
 	case command.SetDifficulty:

@@ -24,6 +24,7 @@ import (
 	"rimworld-go/internal/application/game/modstate"
 	"rimworld-go/internal/application/game/orders"
 	"rimworld-go/internal/application/game/outfit"
+	"rimworld-go/internal/application/game/pawngroup"
 	"rimworld-go/internal/application/game/postpone"
 	"rimworld-go/internal/application/game/raid"
 	"rimworld-go/internal/application/game/recreate"
@@ -446,8 +447,9 @@ type saveState struct {
 	Smoke   []explosion.Cloud // DEF-2: smoke clouds (nil: none)
 	// DEF-4 (raid/mech.go): mechanoid stuns and guard posts, crashed ship
 	// parts; nil when there are none (absent in older saves).
-	Mechs *raid.MechSave
-	Diet  *diet.Save // FOOD-4 (game/diet): food policies and holders; nil at the defaults (absent in older saves)
+	Mechs      *raid.MechSave
+	Diet       *diet.Save      // FOOD-4 (game/diet): food policies and holders; nil at the defaults (absent in older saves)
+	PawnGroups *pawngroup.Save // #22 (game/pawngroup): groups and work presets; nil until first used (absent in older saves)
 	// Recreation (AX-6, game/recreate): recreation tolerances; nil when
 	// there are none (absent in older saves).
 	Recreation *recreate.Save
@@ -651,6 +653,7 @@ func snapshotForSaveMode(g *Game, stamp savefmt.Stamp, src modstate.Source, own 
 	s.Care = g.care.Policy.Export()                       // care package (MED-03): nil at the defaults
 	s.Trade = g.exportTrade()                             // trade.go (PLAY-024): nil while there is nothing to keep
 	s.Diet = g.sk.diet.Export()                           // game/diet (FOOD-4): nil at the defaults
+	s.PawnGroups = g.sk.groups.Export(groupHost(g))       // game/pawngroup (#22): nil until used, gone members dropped
 	s.Sense = saveutil.OwnSense(own, senseOf(g).Export()) // game/sense (CSE): nil at the defaults
 	s.Outfits = outfitBook(g).Export()                    // game/outfit (GEAR-3): nil at the defaults
 	s.PetNames = g.sk.exportPetNames()                    // skills.go (RHUD-025): nil until a rename
@@ -916,7 +919,8 @@ func LoadContent(r io.Reader, c Content) (*Game, SaveInfo, error) {
 	if s.World != nil && s.World.Version < 3 {
 		rebuildVisitGroups(g) // legacy visit parties regain durable identity
 	}
-	g.sk.diet.Import(s.Diet) // game/diet (FOOD-4)
+	g.sk.diet.Import(s.Diet)         // game/diet (FOOD-4)
+	g.sk.groups.Import(s.PawnGroups) // game/pawngroup (#22): nil in an older save
 	g.importDrugs(s.Drugs)
 	g.importPrisoners(s.Prisoners)
 	senseOf(g).Import(s.Sense)      // game/sense (CSE)

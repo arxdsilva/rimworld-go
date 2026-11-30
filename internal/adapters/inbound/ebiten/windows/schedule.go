@@ -37,7 +37,7 @@ const (
 	// selector (architect/area_select.go) mirrors as 12 + NameW.
 	SchedCellW = 21
 	SchedRowH  = 30
-	SchedTop   = 70
+	SchedTop   = 70 + schedBarH // + the toolbar row (schedule_groups.go)
 
 	// SchedNameW is the name column left of the hours (UIS-062: the window is
 	// 1011 wide at the reference's 1010); architect/area_select.go mirrors it.
@@ -94,11 +94,22 @@ func (w Schedule) buttons() []uikit.Button {
 func (w Schedule) Rows() []uint64 {
 	rows := []uint64{0}
 	for _, p := range w.sh.Pawns() {
-		if p.Status != "dead" {
+		if p.Status != "dead" && w.rowShown(mgmtSchedule, p.ID, w.sh.PawnLabel(p)) {
 			rows = append(rows, uint64(p.ID))
 		}
 	}
 	return rows
+}
+
+// living counts the colonists the window could list before the filters.
+func (w Schedule) living() int {
+	n := 0
+	for _, p := range w.sh.Pawns() {
+		if p.Status != "dead" {
+			n++
+		}
+	}
+	return n
 }
 
 // want is the Schedule window's wanted size: the name column, the
@@ -107,7 +118,7 @@ func (w Schedule) Rows() []uint64 {
 func (w Schedule) want() (float32, float32) {
 	rows := 1
 	if w.live() {
-		rows = len(w.Rows())
+		rows = 1 + w.living() // the window keeps its size while a filter is on
 	}
 	return float32(schedGridX + 24*SchedCellW + SchedAreaGap + SchedAreaW + hudlayout.WindowPad), float32(max(160, SchedTop+rows*SchedRowH+schedBottom))
 }

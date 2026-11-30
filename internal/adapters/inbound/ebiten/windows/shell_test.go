@@ -10,6 +10,7 @@ import (
 	"rimworld-go/internal/adapters/inbound/ebiten/uikit"
 	"rimworld-go/internal/application/game"
 	"rimworld-go/internal/domain/sim/command"
+	"rimworld-go/internal/domain/sim/entity"
 )
 
 // fakeShell is a headless shell: a real kit over a fixed 1280x720 host,
@@ -25,6 +26,11 @@ type fakeShell struct {
 	cmds    []command.Command
 	intents []ports.Intent
 	floats  int
+	// floatOpts is the last order menu opened; sel the lone selected pawn;
+	// areaPicks the area dropdowns declared (by id) with their pick funcs.
+	floatOpts []game.OrderOption
+	sel       entity.EntityID
+	areaPicks map[string]func(int)
 }
 
 func newFake() (*fakeShell, *Set) {
@@ -41,9 +47,16 @@ func (s *fakeShell) Pawns() []game.PawnView                   { return s.pawns }
 func (s *fakeShell) World() game.WorldView                    { return s.world }
 func (s *fakeShell) Enqueue(c command.Command)                { s.cmds = append(s.cmds, c) }
 func (s *fakeShell) Do(it ports.Intent)                       { s.intents = append(s.intents, it) }
-func (s *fakeShell) Float(_, _ float32, _ []game.OrderOption) { s.floats++ }
-func (s *fakeShell) WindowRect() gfx.Rect                     { return gfx.Rect{X: 8, Y: 300, W: 900, H: 380} }
-func (s *fakeShell) PawnLabel(p game.PawnView) string         { return p.Name }
+func (s *fakeShell) Float(_, _ float32, o []game.OrderOption) { s.floats++; s.floatOpts = o }
+func (s *fakeShell) Selected() (entity.EntityID, bool)        { return s.sel, s.sel != 0 }
+func (s *fakeShell) AreaDropdown(id string, _ gfx.Rect, _ int, pick func(int)) {
+	if s.areaPicks == nil {
+		s.areaPicks = map[string]func(int){}
+	}
+	s.areaPicks[id] = pick
+}
+func (s *fakeShell) WindowRect() gfx.Rect             { return gfx.Rect{X: 8, Y: 300, W: 900, H: 380} }
+func (s *fakeShell) PawnLabel(p game.PawnView) string { return p.Name }
 
 // fakeHost is the kit's host.
 type fakeHost struct{ s *fakeShell }

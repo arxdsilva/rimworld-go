@@ -92,10 +92,10 @@ const (
 	WorkNameW  = 240
 	workCellW  = 39
 	workCellH  = hudlayout.WorkBox
-	workGlyph  = 10 // the passion glyph's size
-	workTop    = 97
+	workGlyph  = 10            // the passion glyph's size
+	workTop    = 97 + workBarH // + the preset row (work_presets.go)
 	workBottom = 60
-	workHeadY  = 60 // the header buttons' top; two staggered label rows
+	workHeadY  = 60 + workBarH // the header buttons' top; two staggered label rows
 	workHeadH  = 37
 )
 
@@ -397,6 +397,8 @@ func passionName(tr lang.Tr, p int) string {
 // Tips declares the Work tab's hover cards: each column header names
 // its work and skill, each incapable cell says why.
 func (w Work) Tips(sw, sh int) {
+	w.Schedule().declareToolbar() // the Schedule toolbar rides this per-Update call: no root line
+	w.declareToolbar()
 	if !w.Open || (w.Mode != "work" && w.Mode != "") {
 		return
 	}
@@ -762,6 +764,8 @@ func (w Work) Drag() {
 type workViewState struct {
 	simple, sorted, reverse bool
 	column                  int
+	preset                  uint32 // the preset the toolbar picked (0: none)
+	pname                   string // the preset name field
 }
 
 func (s *workViewState) sortBy(col int) {
@@ -774,6 +778,15 @@ func (s *workViewState) sortBy(col int) {
 
 func (w Work) rows() []game.PawnView {
 	rows := w.sh.Pawns()
+	if w.mgmt.lowered(mgmtWork) != "" || w.mgmt.group != 0 {
+		shown := make([]game.PawnView, 0, len(rows))
+		for _, p := range rows {
+			if w.rowShown(mgmtWork, p.ID, w.sh.PawnLabel(p)) {
+				shown = append(shown, p)
+			}
+		}
+		rows = shown
+	}
 	s := w.workView
 	if !s.sorted {
 		return rows

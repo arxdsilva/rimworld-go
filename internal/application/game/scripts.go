@@ -215,24 +215,6 @@ func emitEvent(g *Game, ev scripting.Event) {
 	scriptCall(g, ev, func(ev scripting.Event, w *scriptWorld) scripting.Result { return x.Event(ev, w, w) })
 }
 
-// scriptVetoKind is the kind name a script reads for the player commands
-// validate_command sees; "" for any other.
-func scriptVetoKind(k command.Kind) string {
-	switch k {
-	case command.DesignateBuild:
-		return "build"
-	case command.AddBill:
-		return "add_bill"
-	case command.SetResearch:
-		return "research"
-	case command.Prioritize:
-		return "prioritize"
-	case command.DraftPawn:
-		return "draft"
-	}
-	return ""
-}
-
 // scriptVetoed asks the validating plugins about player command c
 // (applyOne, first); a reason drops c and posts "Plugin <id>: <reason>".
 // Script commands are not in the set, so they are never asked about.
@@ -241,7 +223,7 @@ func scriptVetoed(g *Game, c command.Command) bool {
 	if x == nil || !x.Validates() {
 		return false
 	}
-	kind := scriptVetoKind(c.Kind)
+	kind := scripting.VetoKind(c.Kind)
 	if kind == "" {
 		return false
 	}

@@ -161,6 +161,70 @@ func (w Animals) wildlife() []game.WildlifeRow {
 	return w.wildRows
 }
 
+// tameShown is the tame animals that pass the search (name or species).
+func (w Animals) tameShown() []game.AnimalView {
+	all := w.tame()
+	q := w.mgmt.lowered(mgmtAnimals)
+	if q == "" {
+		return all
+	}
+	out := all[:0:0]
+	for _, an := range all {
+		if matchQuery(q, an.Name) || matchQuery(q, w.sh.AnimalLabel(an)) {
+			out = append(out, an)
+		}
+	}
+	return out
+}
+
+// wildShown is the wild species rows that pass the search.
+func (w Animals) wildShown() []game.WildlifeRow {
+	all := w.wildlife()
+	q := w.mgmt.lowered(mgmtAnimals)
+	if q == "" {
+		return all
+	}
+	var out []game.WildlifeRow
+	for _, r := range all {
+		if matchQuery(q, r.Label) || matchQuery(q, r.Species) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// animalSearchRect is the search's place in the header row, or empty when
+// the window is too narrow for it. The Wild list's header is short, so it
+// gets the bare field.
+func (w Animals) animalSearchRect(r uikit.Button) gfx.Rect {
+	y := w.headBtnY(r)
+	if w.Wild {
+		return gfx.Rect{X: r.X + 170, Y: y, W: r.W - 192 - 8 - 170, H: 24}
+	}
+	room := r.W - 340 - hudlayout.WindowPad - 220 // the title keeps 220 px
+	if room < 260 {
+		return gfx.Rect{}
+	}
+	bw := min(room, 380)
+	return gfx.Rect{X: r.X + r.W - 340 - bw, Y: y, W: bw, H: 24}
+}
+
+// declareSearch declares the search field of the open list.
+func (w Animals) declareSearch() {
+	r := w.Rect()
+	sr := w.animalSearchRect(r)
+	if sr.Empty() {
+		return
+	}
+	defer leaveTabOrder(w.kit(), len(w.kit().Cur))
+	if w.Wild {
+		w.kit().TextField("animals.search", sr, &w.mgmt.q[mgmtAnimals].text, uikit.TextFieldSpec{MaxLen: 32, Placeholder: w.sh.T("Search"),
+			Tip: w.sh.T("Search\nShow only the wild species whose name contains the text.")})
+		return
+	}
+	w.searchBar(mgmtAnimals, "animals.search", sr, len(w.tameShown()), len(w.tame()))
+}
+
 // WildRow is the Wild list's row of a species.
 func (w Animals) WildRow(species string) (game.WildlifeRow, bool) {
 	for _, r := range w.wildlife() {
@@ -190,7 +254,7 @@ func (w Animals) Buttons() []uikit.Button {
 	if w.Wild {
 		return append(out, w.wildButtons(r)...)
 	}
-	for i, an := range w.tame() {
+	for i, an := range w.tameShown() {
 		y := r.Y + animalsRowTop + float32(i*animalRowH)
 		if y+animalRowH > r.Y+r.H {
 			break
@@ -352,10 +416,16 @@ func (w Animals) Draw(screen *ebiten.Image, sw, sh int) {
 	title := lang.Tf(w.sh, "Animals  (%d tame, %d marked for taming, %d pens)", len(w.tame()), marked, len(wv.Pens)+CountZones(wv, game.ZonePen))
 	if w.Wild {
 		title = lang.Tf(w.sh, "Wildlife  (%d species)", len(w.wildlife()))
+		if n := len(w.wildShown()); n != len(w.wildlife()) {
+			title = lang.Tf(w.sh, "Wildlife  (%d of %d shown)", n, len(w.wildlife()))
+		}
 	}
 	titleW := float64(r.W) - 2*hudlayout.WindowPad - 340
 	if w.Wild {
 		titleW = float64(r.W) - hudlayout.WindowPad - 210
+	}
+	if sr := w.animalSearchRect(r); !sr.Empty() {
+		titleW = float64(sr.X-r.X) - hudlayout.WindowPad - 6
 	}
 	gfx.Text(screen, gfx.Ellipsize(title, gfx.Label, titleW), float64(r.X)+hudlayout.WindowPad, gfx.CenterTop(float64(w.headBtnY(r)), 24, gfx.Label), gfx.Label)
 	mx, my := w.sh.Cursor()
@@ -385,7 +455,7 @@ func (w Animals) drawColony(screen *ebiten.Image, r uikit.Button) {
 			uikit.DrawLabel(screen, int(c.X)+colonyHeadInset(h.ID), head, h.Title)
 		}
 	}
-	list := w.tame()
+	list := w.tameShown()
 	for i, an := range list {
 		y := int(r.Y) + animalsRowTop + i*animalRowH
 		if y+animalRowH > int(r.Y+r.H) {
@@ -495,7 +565,7 @@ func (w Animals) wildTip(row game.WildlifeRow) string {
 func (w Animals) wildButtons(r uikit.Button) []uikit.Button {
 	win, off := w.winRect(), w.wildOff()
 	var out []uikit.Button
-	for i, row := range w.wildlife() {
+	for i, row := range w.wildShown() {
 		rr := wildRowRect(win, i, off)
 		if rr.Y > wildListRect(win).Bottom() {
 			break
@@ -519,7 +589,7 @@ func (w Animals) drawWild(screen *ebiten.Image, r uikit.Button) {
 	l := wildListRect(win)
 	sub := gfx.ClipTo(screen, gfx.Rect{X: l.X, Y: l.Y, W: l.W - uikit.ScrollBarW, H: l.H})
 	ls := gfx.Body
-	rows := w.wildlife()
+	rows := w.wildShown()
 	for i, row := range rows {
 		rr := wildRowRect(win, i, off)
 		if rr.Bottom() < l.Y || rr.Y > l.Bottom() {
@@ -707,9 +777,10 @@ func (w Animals) Declare(sw, sh int) {
 	if !w.live() || !w.Open || w.Mode != "animals" {
 		return
 	}
+	w.declareSearch()
 	if w.Wild { // UIS-064: the rows scroll in a 12 px track
 		if l := wildListRect(w.winRect()); !l.Empty() {
-			w.kit().ScrollArea(wildScrollID, l, float32(len(w.wildlife())*animalRowH), uikit.ScrollOpts{Step: animalRowH * 3})
+			w.kit().ScrollArea(wildScrollID, l, float32(len(w.wildShown())*animalRowH), uikit.ScrollOpts{Step: animalRowH * 3})
 		}
 		return
 	}
@@ -717,7 +788,7 @@ func (w Animals) Declare(sw, sh int) {
 	win := gfx.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H}
 	cols := animalColsFor(r.W, false)
 	var buf [colonyColN]uikit.TableCell
-	for i, an := range w.tame() {
+	for i, an := range w.tameShown() {
 		y := r.Y + animalsRowTop + float32(i*animalRowH)
 		if y+animalRowH > r.Y+r.H {
 			break
@@ -750,7 +821,7 @@ func (w Animals) masterMenu(an game.AnimalView) {
 	win := gfx.Rect{X: r.X, Y: r.Y, W: r.W, H: r.H}
 	cols := animalColsFor(r.W, false)
 	var buf [colonyColN]uikit.TableCell
-	for i, t := range w.tame() {
+	for i, t := range w.tameShown() {
 		if t.ID == an.ID {
 			m := colonyCell(colonyCellsFor(buf[:0], win, cols, i), cMaster)
 			w.sh.Float(m.X, m.Y+26, opts)
@@ -776,7 +847,7 @@ func (w Animals) hoveredWildRow() (game.WildlifeRow, float32, bool) {
 	if !l.Hit(mx, my) || float32(mx) >= l.Right()-uikit.ScrollBarW {
 		return game.WildlifeRow{}, 0, false
 	}
-	rows := w.wildlife()
+	rows := w.wildShown()
 	i := int((float32(my) - l.Y + off) / animalRowH)
 	if i < 0 || i >= len(rows) {
 		return game.WildlifeRow{}, 0, false
