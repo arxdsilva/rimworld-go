@@ -244,7 +244,7 @@ GAR-161 map objects drawn through the lit batch; the draw queue sorted by key ·
 - Open: the blood noise could read image-local positions (`srcPos - imageSrc0Origin()`), which would keep the blotches still and let bloodied figures batch; the PERF probe does not print `Lit.Stats`; the z1 work p99 ≤ 13 ms gate is still missed (13.7 ms).
 
 ## PERF-016-performance-acceptance
-Performance acceptance tests for §40.6: colony, 100k, 1024 map, heap and scan budgets · 2026-11-30 · pending
+Performance acceptance tests for §40.6: colony, 100k, 1024 map, heap and scan budgets · 2026-11-30 · 35bc92279
 - Changed: new `scenario/perf` package (100/500/1,000-colonist budgets, long-run heap, `BenchmarkColony`), `scenario.BuildCrowded` with 100k-item and 1024x1024 tests, `game.TestNoFullScans`, and `internal/testkit/perfgate`. Test-only counters: `component.Probe` via `Store.SetProbe`, `animalstate.Registry.SetProbe`. Measured: 100c best tick 0.154 ms (spec 2 ms), 500c frame p99 about 2.2-3.4 ms (16.67 ms).
 - Decisions: budgets are fixed from a measured baseline before an assertion first runs (consts in `scenario/perf/colony_test.go`). Wall-clock tests are opt-in (`RIMWORLD_TIMING=1`, never under `-short` or `-race`); heavy variants need `RIMWORLD_SCALE=1`. The scan test counts probe hits per tick and keeps an allowlist, so a new full scan fails CI.
 - Limits: no SOLID budget line raised.
