@@ -264,3 +264,12 @@ Idle turrets, mortars and rocket batteries are not stepped (40.1) · 2026-12-02 
 - HUD: none; nothing a player sees changes.
 - Boxes: §40.1 **Entity sleeping** `[x]`; the same line of `spec-backlog` issue #20 is to be ticked on merge.
 - Open: a mortar's look still covers the whole map (`mortarScanR`); the foe index of #564 could shorten it.
+
+## PERF-018-performance-acceptance
+Performance acceptance tests for §40.6: colony, 100k, 1024 map, heap and scan budgets · 2026-11-30 · pending
+- Changed: new `scenario/perf` package (100/500/1,000-colonist budgets, long-run heap, `BenchmarkColony`), `scenario.BuildCrowded` with 100k-item and 1024x1024 tests, `game.TestNoFullScans`, and `internal/testkit/perfgate`. Test-only counters: `component.Probe` via `Store.SetProbe`, `animalstate.Registry.SetProbe`. Measured: 100c best tick 0.154 ms (spec 2 ms), 500c frame p99 about 2.2-3.4 ms (16.67 ms).
+- Decisions: budgets are fixed from a measured baseline before an assertion first runs (consts in `scenario/perf/colony_test.go`). Wall-clock tests are opt-in (`RIMWORLD_TIMING=1`, never under `-short` or `-race`); heavy variants need `RIMWORLD_SCALE=1`. The scan test counts probe hits per tick and keeps an allowlist, so a new full scan fails CI.
+- Limits: no SOLID budget line raised.
+- Boxes: checklist §40.6 `[x]` 100-colonist, 500-colonist, 100k item/plant, 1024x1024, long-run heap, no hidden full-world scans; `[-]` 1,000-colonist. GAR-010 not changed (not fixed).
+- HUD: none (developer tooling, no player-observable behaviour). No save or determinism impact: the counters are transient and nil in production.
+- Open: 1,000 colonists miss the 16.67 ms frame sustainably: window means grow about 3, 6, 10 ms and last-window p99 hits 19-29 ms, guarded only by baseline asserts (finding colony1000-tick-growth); heap tolerance has about 4 MiB absolute slack and checks only the final sample (finding heap-tolerance-slack); GAR-010/#534 (movers and animal decisions scan every tick; two scan allowlist entries); scan findings movement/animals `occupancy.go:171-181`, ai/buildings `craft/shop.go:33` and `orders/basic.go:22`, ai/animals `rope.go:79` (`AnyLive`). Issues for these are for the lead to file.

@@ -10,7 +10,7 @@ Performance acceptance tests for NG-1 §40.6: colony tick and frame budgets, lon
 - Budgets are fixed from a measured baseline before an assertion first runs. They live as consts in `colony_test.go` (tick and frame budgets, alloc ceilings) and `heap_test.go`; read them there, do not copy numbers into docs.
 - Wall-clock tests call `perfgate.Timing` and skip unless `RIMWORLD_TIMING=1` (never under `-short` or `-race`). Heavy variants (500 and 1,000 colonists, long heap) also need `RIMWORLD_SCALE=1`.
 - Time is observation only; nothing here feeds the simulation.
-- The 1,000-colonist test asserts baseline guards, not the 16.67 ms frame target (PERF-016 `Open:`).
+- The 1,000-colonist test asserts baseline guards, not the 16.67 ms frame target (PERF-018 `Open:`).
 
 ## Tests
 - `TestColonyCI`: always-on allocation-count budgets at 50 and 100 colonists (counted, not timed, so it holds under `-race`).
