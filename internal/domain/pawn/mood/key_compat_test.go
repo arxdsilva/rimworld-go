@@ -127,6 +127,7 @@ func TestThoughtKeysArePinned(t *testing.T) {
 		{RecreationDeprived, "core.recreation_deprived"},
 		{RecreationSatisfied, "core.recreation_satisfied"},
 		{FatalOrganHarvest, "core.fatal_organ_harvest"},
+		{SkySong, "core.sky_song"},
 	}
 	if len(pinned) != int(numKinds) {
 		t.Fatalf("%d pinned keys for %d kinds", len(pinned), numKinds)

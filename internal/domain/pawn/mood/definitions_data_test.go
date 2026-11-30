@@ -79,7 +79,7 @@ func TestDefinitionsMatchReviewedData(t *testing.T) {
 	}
 	// #13: the sky song is a positive remembered thought (its real expiry
 	// comes from AddLabeledUntil).
-	if sky := DefOf(SkySong); SkySong != 114 || sky.Value != 6 || sky.Duration == 0 {
+	if sky := cb.DefOf(SkySong); SkySong != 114 || sky.Value != 6 || sky.Duration == 0 {
 		t.Fatalf("sky song %d: %+v, want id 114, value 6, remembered", SkySong, sky)
 	}
 	for band := expectations.ExtremelyLow; band <= expectations.SkyHigh; band++ {
