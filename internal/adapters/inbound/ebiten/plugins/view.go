@@ -33,6 +33,19 @@ type View struct {
 	// Stats are the Wasm files' counters from the last game, a copy; nil:
 	// none. Filled by the composition root (W2-compose), shown by W1-ui.
 	Stats func() []ModStat
+	// States are the plugin files' saved state, a copy; nil: none. Filled
+	// by the composition root (W2-compose), shown by W1-ui.
+	States func() []StateStat
+}
+
+// StateStat is one plugin file's state as the plugin detail shows it
+// (38.4): its STATE_VERSION or state_version(), the bytes of its last
+// state blob, and whether the last save held it.
+type StateStat struct {
+	Plugin, File string
+	Version      uint32
+	Bytes        int
+	Saved        bool
 }
 
 // ModStat is one Wasm file's counters as the plugin detail shows them

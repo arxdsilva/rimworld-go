@@ -6,7 +6,8 @@
 // documented on that package.
 //
 // Every file of every plugin is compiled and run once in New (its globals
-// then frozen, so no state survives between calls); Fire calls each live
+// then frozen, so no global survives between calls; a file's plugin state
+// lives in its slot, state.go); Fire calls each live
 // module's hook on a fresh thread with a step limit. A module that fails
 // (at its first run or in a hook), runs over its budget or breaks a rule
 // is disabled for the rest of the process's run and listed by Problems.
@@ -73,6 +74,7 @@ type module struct {
 	globals      starlark.StringDict // without the hooks caps does not grant (gate)
 	off          bool
 	events       uint32 // the EVENTS kinds it may take, a bit per EventKind
+	state        slot   // its plugin state (STATE_VERSION, set_state)
 }
 
 // Host runs the scripts. Fire and the extension calls are made by the
@@ -171,6 +173,7 @@ func (h *Host) collect(res *scripting.Result, m *module, c *call, err error) {
 		res.Disabled = append(res.Disabled, h.disable(m, err))
 		return
 	}
+	c.commit()
 	res.Commands = append(res.Commands, c.cmds...)
 }
 
@@ -218,6 +221,7 @@ func (h *Host) Fire(ev scripting.Event, w scripting.World, p scripting.PawnReade
 			res.Disabled = append(res.Disabled, h.disable(m, err))
 			continue
 		}
+		c.commit()
 		res.Commands = append(res.Commands, c.cmds...)
 	}
 	return res

@@ -8,6 +8,11 @@
 // compares each checkpoint. The versioned JSON file format (Version, File,
 // Encode, Decode) also lives here.
 //
+// A version 2 file also records the run's content hash; callers run
+// CheckContent before Verify, so a recording made with other content fails
+// with a ContentMismatch instead of a state-hash mismatch. Version 1 files
+// carry no content and are still read.
+//
 // Glossary: a checkpoint is (tick, StateHash) taken after the clock reaches
 // tick and before that tick's commands are submitted.
 //

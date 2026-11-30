@@ -110,8 +110,14 @@ func Decode(r io.Reader) (File, error) {
 	if _, err := dec.Token(); err != io.EOF {
 		return File{}, errors.New("replay: decode: trailing data after the JSON object")
 	}
-	if f.Version != Version {
-		return File{}, fmt.Errorf("replay: unsupported version %d, want %d", f.Version, Version)
+	if f.Version < MinVersion || f.Version > Version {
+		return File{}, fmt.Errorf("replay: unsupported version %d, want %d to %d", f.Version, MinVersion, Version)
+	}
+	if f.Version == 1 && f.Content != "" {
+		return File{}, errors.New("replay: content needs version 2")
+	}
+	if f.Version >= 2 && !validHash(f.Content) {
+		return File{}, fmt.Errorf("replay: content: malformed hash %q", f.Content)
 	}
 	if err := CheckLimits(f); err != nil {
 		return File{}, err

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 
 	"rimworld-go/internal/application/game"
+	"rimworld-go/internal/application/game/contentid"
 	"rimworld-go/internal/application/replay"
 )
 
@@ -47,7 +48,7 @@ func Main(argv []string, out, errOut io.Writer) int {
 		return 2
 	}
 	g := game.NewColony(cfg)
-	rec := replay.NewRecorder(g, opts, uint64(*every))
+	rec := replay.NewRecorder(g, opts, uint64(*every), contentid.Current().Hash)
 	rec.Step(*ticks)
 	print(out, g, 0)
 	return writeReplay(*record, rec.File(), out, errOut)

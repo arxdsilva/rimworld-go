@@ -35,13 +35,14 @@ const (
 	Health                          // stat_mod on injured or a bio condition
 	Recipes                         // recipe_done, ctx.place in it
 	Worldgen                        // map_generated, ctx.place in it
+	State                           // ctx.state, ctx.set_state, STATE_VERSION, migrate
 )
 
 // names are the capabilities' plugin.json names, by value.
 var names = [...]string{
 	Query: "query", Commands: "commands", Events: "events", World: "world", Defs: "defs",
 	Validate: "validate", UI: "ui", Incidents: "incidents", Jobs: "jobs", Stats: "stats",
-	Health: "health", Recipes: "recipes", Worldgen: "worldgen",
+	Health: "health", Recipes: "recipes", Worldgen: "worldgen", State: "state",
 }
 
 // String is the capability's plugin.json name; "" for no capability.

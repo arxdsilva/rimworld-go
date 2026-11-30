@@ -307,7 +307,7 @@ func TestDetailExplainsThePosition(t *testing.T) {
 	s := New(&fakeShell{})
 	v := twoPlugins()
 	var texts []string
-	for _, l := range s.detailLines(v, v.Rows[0], map[string]bool{"beta": true}, nil) {
+	for _, l := range s.detailLines(v, v.Rows[0], map[string]bool{"beta": true}, nil, nil) {
 		texts = append(texts, l.text)
 	}
 	for _, want := range []string{"Position 1: alphabetical", "Error: defs/x.json › backstory/beta.x › title: is empty",
@@ -329,7 +329,7 @@ func TestDetailListsTranslatedLocales(t *testing.T) {
 			r.Locales = []string{"pt-BR", "de"}
 		}
 		var texts []string
-		for _, l := range s.detailLines(v, r, nil, nil) {
+		for _, l := range s.detailLines(v, r, nil, nil, nil) {
 			texts = append(texts, l.text)
 		}
 		if !slices.Contains(texts, want[0]) {
@@ -340,7 +340,7 @@ func TestDetailListsTranslatedLocales(t *testing.T) {
 
 func statTexts(s *Screen, v View, r Row, stats []ModStat) []string {
 	var out []string
-	for _, l := range s.detailLines(v, r, nil, stats) {
+	for _, l := range s.detailLines(v, r, nil, stats, nil) {
 		out = append(out, l.text)
 	}
 	return out
@@ -411,6 +411,57 @@ func TestDetailReadsStatsOnce(t *testing.T) {
 	}
 }
 
+func stateTexts(s *Screen, v View, r Row, states []StateStat) []string {
+	var out []string
+	for _, l := range s.detailLines(v, r, nil, nil, states) {
+		if strings.HasPrefix(l.text, "Saved state ") {
+			out = append(out, l.text)
+		}
+	}
+	return out
+}
+
+// TestDetailSavedState: the selected loaded plugin's files show in the
+// given order, saved and not saved yet; none for nil, another plugin's
+// rows, or a row that is not loaded.
+func TestDetailSavedState(t *testing.T) {
+	t.Parallel()
+	s := New(&fakeShell{})
+	v := twoPlugins()
+	states := []StateStat{
+		{Plugin: "beta", File: "scripts/b.star", Version: 2, Bytes: 17, Saved: true},
+		{Plugin: "alpha", File: "scripts/other.star", Version: 1, Bytes: 5, Saved: true},
+		{Plugin: "beta", File: "scripts/c.star", Version: 1},
+	}
+	got := stateTexts(s, v, v.Rows[0], states)
+	want := []string{
+		"Saved state scripts/b.star: version 2, 17 bytes",
+		"Saved state scripts/c.star: version 1, not saved yet",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("saved state lines = %q, want %q", got, want)
+	}
+	if g := stateTexts(s, v, v.Rows[0], nil); len(g) != 0 {
+		t.Errorf("nil States: %q", g)
+	}
+	if g := stateTexts(s, v, v.Rows[1], states); len(g) != 0 {
+		t.Errorf("unloaded row: %q", g)
+	}
+}
+
+// States is read once per frame.
+func TestDetailReadsStatesOnce(t *testing.T) {
+	t.Parallel()
+	v := twoPlugins()
+	n := 0
+	v.States = func() []StateStat { n++; return nil }
+	h := newHarness(v, "beta")
+	h.idle()
+	if n != 1 {
+		t.Fatalf("States called %d times in one frame", n)
+	}
+}
+
 // The detail shows the plugin API and capabilities for the legacy,
 // explicit, empty, undeclared and Wasm cases.
 func TestDetailAPICaps(t *testing.T) {
@@ -425,6 +476,8 @@ func TestDetailAPICaps(t *testing.T) {
 			[]string{"Plugin API: none declared", "Capabilities: query, commands, events (legacy default)"}, nil},
 		{"explicit", func(r *Row) { r.API, r.Caps = 1, []string{"query", "ui"} },
 			[]string{"Plugin API: 1", "Capabilities: query, ui"}, []string{"(legacy default)"}},
+		{"state", func(r *Row) { r.API, r.Caps = 1, []string{"query", "state"} },
+			[]string{"Plugin API: 1", "Capabilities: query, state"}, nil},
 		{"empty", func(r *Row) { r.API = 1 }, []string{"Plugin API: 1", "Capabilities: none"}, nil},
 		{"wasm", func(r *Row) { r.API, r.Caps, r.HasWasm = 1, []string{"query"}, true },
 			[]string{"(capabilities are not enforced for Wasm scripts yet)"}, nil},
@@ -436,7 +489,7 @@ func TestDetailAPICaps(t *testing.T) {
 		r := v.Rows[0]
 		c.edit(&r)
 		var texts []string
-		for _, l := range s.detailLines(v, r, nil, nil) {
+		for _, l := range s.detailLines(v, r, nil, nil, nil) {
 			texts = append(texts, l.text)
 		}
 		for _, w := range c.want {
@@ -466,7 +519,7 @@ func TestDetailFitsTheMinimumWindow(t *testing.T) {
 	stats := []ModStat{{Plugin: r.ID, File: "a.wasm", Fuel: 1234567, Calls: 3, Pages: 16}}
 	sw, sh := uikit.MinSetupW, uikit.MinSetupH
 	box := detailRect(bodyRect(sw, sh))
-	_, dropped := layoutLines(box, s.detailLines(v, r, map[string]bool{r.ID: true}, stats))
+	_, dropped := layoutLines(box, s.detailLines(v, r, map[string]bool{r.ID: true}, stats, nil))
 	if dropped != 0 {
 		t.Errorf("%d detail lines are cut off at the minimum %dx%d", dropped, sw, sh)
 	}

@@ -1,0 +1,10 @@
+{
+  "id": "seeded",
+  "name": "Seeded",
+  "authors": ["rimworld-go"],
+  "version": "1.0.0",
+  "game": ["0.1"],
+  "api": 1,
+  "capabilities": ["events", "commands", "state", "worldgen"],
+  "description": "Plugin state fixture (38.4): sets its state when a new game's map is generated."
+}

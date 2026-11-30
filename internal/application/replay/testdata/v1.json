@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "options": {
+    "seed": 7,
+    "width": 4,
+    "height": 4
+  },
+  "ticks": 5,
+  "every": 5,
+  "commands": [],
+  "checkpoints": [
+    {
+      "tick": 0,
+      "hash": "00000000000000ab"
+    },
+    {
+      "tick": 5,
+      "hash": "00000000000000cd"
+    }
+  ]
+}

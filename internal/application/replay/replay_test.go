@@ -50,6 +50,13 @@ func eq(a, b []uint64) bool {
 	return true
 }
 
+func TestRecorderStampsContent(t *testing.T) {
+	f := replay.NewRecorder(&fakeSim{}, replay.Options{Width: 1, Height: 1}, 5, 0xabc).File()
+	if f.Version != 2 || f.Content != "0000000000000abc" {
+		t.Fatalf("header %+v", f)
+	}
+}
+
 func TestRecordVerifyFake(t *testing.T) {
 	mv := func(x int) command.Command { return command.Command{Kind: command.MovePawn, X: x} }
 	tests := []struct {
@@ -68,7 +75,7 @@ func TestRecordVerifyFake(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			r := replay.NewRecorder(&fakeSim{}, replay.Options{Seed: 1, Width: 1, Height: 1}, tc.every)
+			r := replay.NewRecorder(&fakeSim{}, replay.Options{Seed: 1, Width: 1, Height: 1}, tc.every, 0xc0ffee)
 			tc.run(r)
 			f := r.File()
 			if got := ticksOf(f); !eq(got, tc.want) {
@@ -103,7 +110,7 @@ func TestRecordVerifyFake(t *testing.T) {
 // 65535 steps give exactly MaxCheckpoints (the initial one included) and
 // pass CheckLimits and Decode; one more step is refused by CheckLimits.
 func TestRecordCheckpointLimit(t *testing.T) {
-	r := replay.NewRecorder(&fakeSim{}, replay.Options{Seed: 1, Width: 1, Height: 1}, 1)
+	r := replay.NewRecorder(&fakeSim{}, replay.Options{Seed: 1, Width: 1, Height: 1}, 1, 0xc0ffee)
 	r.Step(replay.MaxCheckpoints - 1)
 	f := r.File()
 	if len(f.Checkpoints) != replay.MaxCheckpoints {
@@ -139,7 +146,7 @@ func TestCheckOptions(t *testing.T) {
 }
 
 func TestRecordEntryTicks(t *testing.T) {
-	r := replay.NewRecorder(&fakeSim{}, replay.Options{}, 10)
+	r := replay.NewRecorder(&fakeSim{}, replay.Options{}, 10, 0xc0ffee)
 	r.Apply(command.Command{Kind: command.MovePawn, X: 1})
 	r.Step(12)
 	r.Apply(command.Command{Kind: command.MovePawn, X: 2})
@@ -242,7 +249,7 @@ func recordColony(t *testing.T) replay.File {
 	t.Helper()
 	o := replay.Options{Seed: 42, Width: 24, Height: 24}
 	g := colonyStart(o).(*game.Game)
-	r := replay.NewRecorder(g, o, 100)
+	r := replay.NewRecorder(g, o, 100, 0xc0ffee)
 	ps := g.Colonists()
 	if len(ps) < 2 {
 		t.Fatal("colony has too few colonists")

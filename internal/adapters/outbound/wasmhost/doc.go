@@ -161,7 +161,9 @@
 // metered once, at load. Optional hook exports, each () -> (): on_hour,
 // on_day, on_incident, on_colonist_died, on_pawns, on_pawn. Save and
 // load: state_version() -> i32, save() -> i32, load(len i32) -> i32, all
-// three or none. A wrong export signature fails the load.
+// three or none. Optional migration: migrate(from_version i32, len i32) ->
+// i32, only next to those three ("migrate needs state_version, save and
+// load"). A wrong export signature fails the load.
 //
 // Before each hook call the host writes the event at rw_buf:
 //
@@ -201,18 +203,29 @@
 // never panic on guest input except through the one internal stop the
 // host recovers.
 //
-// During save, load and the load-time calls there is no event and no
-// world: message, letter and spawn fail the call with "<name>: not available
-// outside a hook", as do the world reads (in load, a Problem that turns the
-// file off; in save, the caller's error).
+// During save, migrate, load and the load-time calls there is no event and
+// no world: message, letter and spawn fail the call with "<name>: not
+// available outside a hook", as do the world reads (in load, a Problem that
+// turns the file off; in save and migrate, the caller's error).
 //
 // # Save blob
 //
 //	"RWMS" | u32 ABIVersion | u32 state_version | u32 len | data
 //
-// len <= MaxState and len <= rw_buf_size. Load rejects a bad magic, ABI,
-// version (it must equal state_version()) or size before it calls the
-// guest; a non-zero return from load is an error.
+// len <= MaxState and len <= rw_buf_size. State versions are ordered as
+// uint32 (state_version() -1 is 0xFFFFFFFF), higher is newer. Load
+// rejects a bad magic, ABI or size, a newer version ("saved by a newer
+// version"), or an older one when the module has no migrate export, before
+// it calls the guest; a non-zero return from load is an error.
+//
+// An older blob goes through migrate first, on a save copy (below) with
+// its own Options.Fuel budget: the host writes the old data at rw_buf and
+// calls migrate(blob version, len); the result n, 0 <= n <= min(MaxState,
+// rw_buf_size), is the length of the current-version data migrate left at
+// rw_buf. The copy is closed, then the live path runs as for a current
+// blob (the data at rw_buf, then load(n)). A trap, out of fuel or bad n is
+// an error starting "wasmhost: migrate: " and makes no live call: the file
+// stays on with its memory, globals, Stats and Problems.
 //
 // Save never changes the run, so an autosave cannot change a game. save
 // runs on a save copy: an anonymous instance of the kept CompiledModule,

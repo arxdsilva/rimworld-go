@@ -2173,6 +2173,8 @@
   "Saved 1 in-game hour ago": "Saved 1 in-game hour ago",
   "Saved by an older version. It will be upgraded when it loads; saving again writes the new format, which older versions can't read.": "Saved by an older version. It will be upgraded when it loads; saving again writes the new format, which older versions can't read.",
   "Saved less than an in-game hour ago": "Saved less than an in-game hour ago",
+  "Saved state %s: version %d, %d bytes": "Saved state %s: version %d, %d bytes",
+  "Saved state %s: version %d, not saved yet": "Saved state %s: version %d, not saved yet",
   "Saving...": "Saving...",
   "Saving…": "Saving…",
   "Scales text and every panel. Auto fits the window.": "Scales text and every panel. Auto fits the window.",

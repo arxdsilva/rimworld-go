@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 
 	"rimworld-go/internal/application/game"
+	"rimworld-go/internal/application/game/contentid"
 	appreplay "rimworld-go/internal/application/replay"
 )
 
@@ -20,8 +21,9 @@ const usage = "usage: replay verify <file>"
 
 // Main runs the tool with argv (program name first), writes the result to
 // out and errors to errOut, and returns the exit code: 0 when the replay
-// matches, 1 on the first mismatching checkpoint, 2 on a usage error, an
-// unreadable file or an unknown version.
+// matches, 1 on a content hash mismatch (before re-running) or the first
+// mismatching checkpoint, 2 on a usage error, an unreadable file or an
+// unknown version.
 func Main(argv []string, out, errOut io.Writer) int {
 	fs := flag.NewFlagSet(argv[0], flag.ContinueOnError)
 	fs.SetOutput(errOut)
@@ -62,6 +64,18 @@ func verify(path string, limit int64, out, errOut io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(errOut, err) // already prefixed "replay:"
 		return 2
+	}
+	cur := contentid.Current().Hash
+	known, err := appreplay.CheckContent(f, cur)
+	var cm *appreplay.ContentMismatch
+	if errors.As(err, &cm) {
+		fmt.Fprintln(out, cm.Error())
+		return 1
+	}
+	if known {
+		fmt.Fprintf(out, "content: match %016x\n", cur)
+	} else {
+		fmt.Fprintf(out, "content: unknown (replay version %d)\n", f.Version)
 	}
 	err = appreplay.Verify(f, startColony)
 	var m *appreplay.Mismatch

@@ -91,7 +91,7 @@ State legend: `open`, `done` (all criteria met, with commit), `[-]` partial (wha
 | ID | Gap | Ships | State |
 |---|---|---|---|
 | PLG-050 | Plugin set in saves is always `["core"]` | Real load order (`id@version`). The existing missing-plugin notice (`savefmt.MissingPlugins`) fires for real. | done (`e266b7a9f`): ids in load order; the existing missing-plugin notice now fires for real |
-| PLG-051 | No plugin-owned save state | Namespaced versioned blobs. | [-]: Wasm mod state ships (PLG-063, 2026-11-21): `ModState` in the save (SaveVersion 18, read for v18+), one blob per Wasm file of at most 64 KiB, at most 256 blobs, notes capped at 16; StateHash excludes it. Open: Starlark plugins have no state, general (non-Wasm) plugin blobs |
+| PLG-051 | No plugin-owned save state | Namespaced versioned blobs. | done (this PR, #19): Starlark state ships beside Wasm (`starstate` codec, `STATE_VERSION`, `ctx.state`, `migrate`; 2026-11-30). Wasm mod state ships (PLG-063, 2026-11-21): `ModState` in the save (SaveVersion 18, read for v18+), one blob per Wasm file of at most 64 KiB, at most 256 blobs, notes capped at 16; StateHash excludes it. Open: none |
 
 ### Localization and assets
 

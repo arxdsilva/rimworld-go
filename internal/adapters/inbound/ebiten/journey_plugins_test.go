@@ -95,6 +95,34 @@ func TestJourneyPluginsToggle(t *testing.T) {
 	}
 }
 
+// TestJourneyPluginsSavedState: a plugin whose View has States shows its
+// Saved state lines (saved and not saved yet) in the Plugins detail.
+func TestJourneyPluginsSavedState(t *testing.T) {
+	v := journeyPlugins()
+	v.States = func() []plugins.StateStat {
+		return []plugins.StateStat{
+			{Plugin: "beta", File: "scripts/a.star", Version: 3, Bytes: 42, Saved: true},
+			{Plugin: "beta", File: "scripts/b.star", Version: 1},
+			{Plugin: "alpha", File: "scripts/z.star", Version: 9, Bytes: 7, Saved: true},
+		}
+	}
+	j, _ := pluginsJourney(t, v)
+	j.clickID(ids.MenuPlugins)
+	j.update(1)
+	text := shownText(t, j.a)
+	for _, want := range []string{
+		"Saved state scripts/a.star: version 3, 42 bytes",
+		"Saved state scripts/b.star: version 1, not saved yet",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the Plugins screen doesn't show %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "z.star") {
+		t.Errorf("another plugin's state shows:\n%s", text)
+	}
+}
+
 // TestJourneyPluginsProblemsNotice: plugin errors put a notice on the main
 // menu (warnings alone don't); View opens the problems view with each
 // problem's provenance, and Disable turns the failing plugin off.

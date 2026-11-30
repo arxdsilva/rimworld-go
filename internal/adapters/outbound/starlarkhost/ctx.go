@@ -50,13 +50,15 @@ type call struct {
 	hook string            // the hook's function name ("on_pawn", "panel", …)
 	caps pluginapi.Set     // the module's plugin's granted set
 	q    scripting.Queries // the world capability's readers
+	mod  *module           // the file called, whose state slot set_state stages for
+	next *staged           // set_state's value, committed on success; nil: none
 }
 
 // newCall keys the call's rand stream on (seed, tick, plugin and file,
 // hook, the event's own argument): the same call draws the same numbers,
 // whatever ran before it.
 func newCall(m *module, ev scripting.Event, w scripting.World, pr scripting.PawnReader) *call {
-	c := &call{ev: ev, w: w, pr: pr, what: "one call"}
+	c := &call{ev: ev, w: w, pr: pr, what: "one call", mod: m}
 	c.rekey(m, key(ev.Incident.Key+"\x00"+ev.Name))
 	return c
 }
@@ -100,13 +102,13 @@ func (v *ctxValue) Hash() (uint32, error) { return 0, fmt.Errorf("unhashable: ct
 // AttrNames is every attribute ctx serves, sorted: the base table and
 // the groups' lists.
 func (v *ctxValue) AttrNames() []string {
-	names := slices.Concat(slices.Collect(maps.Keys(baseAttrs)), queryAttrs, orderAttrs)
+	names := slices.Concat(slices.Collect(maps.Keys(baseAttrs)), queryAttrs, orderAttrs, stateAttrs)
 	slices.Sort(names)
 	return names
 }
 
 // Attr checks name first (allowed), then serves it from the base table,
-// then the world queries, then the orders.
+// then the world queries, then the orders, then the state.
 func (v *ctxValue) Attr(name string) (starlark.Value, error) {
 	c := v.c
 	if err := c.allowed(name); err != nil {
@@ -119,6 +121,9 @@ func (v *ctxValue) Attr(name string) (starlark.Value, error) {
 		return val, nil
 	}
 	if val, ok := c.orderAttr(name); ok {
+		return val, nil
+	}
+	if val, ok := c.stateAttr(name); ok {
 		return val, nil
 	}
 	return nil, nil // no such attribute

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"rimworld-go/internal/application/game"
+	"rimworld-go/internal/application/game/contentid"
 	"rimworld-go/internal/application/replay"
 )
 
@@ -100,6 +101,23 @@ func TestMainRecordWritesFile(t *testing.T) {
 	want := fmt.Sprintf(" checkpoints=%d hash=%s\n", n, file.Checkpoints[n-1].Hash)
 	if extra != want {
 		t.Fatalf("line %q, want %q", extra, want)
+	}
+}
+
+func TestMainRecordsContentHash(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.replay")
+	run(t, "-ticks", "20", "-record", path, "-every", "10")
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	file, err := replay.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("%016x", contentid.Current().Hash); file.Version != 2 || file.Content != want {
+		t.Fatalf("version %d content %q, want 2 and %q", file.Version, file.Content, want)
 	}
 }
 

@@ -26,17 +26,21 @@ import (
 // screens (Late, Stats).
 //
 // Fire, Uses, SaveBlobs, Reset, start and restore are the simulation
-// owner's; Late and Stats may be called from any goroutine: they read the
-// hosts' locked Problems and the copies kept under mu.
+// owner's; Late, Stats and States may be called from any goroutine: they
+// read the hosts' locked Problems, the fixed list of Starlark state files
+// and the copies kept under mu.
 type scriptMux struct {
-	segs  []scripting.Host     // load order: per plugin its Starlark host, then its Wasm view
-	stars []*starlarkhost.Host // the Starlark segments, for their Problems
-	wasm  *wasmhost.Host       // every Wasm file; nil: no plugin has one
+	segs   []scripting.Host     // load order: per plugin its Starlark host, then its Wasm view
+	stars  []*starlarkhost.Host // the Starlark segments, for their Problems
+	wasm   *wasmhost.Host       // every Wasm file; nil: no plugin has one
+	ids    []string             // the plugins with a segment, in load order
+	starSt []starState          // the Starlark files that keep state, fixed at build, in load order then path
 
 	mu    sync.Mutex
 	stats []wasmhost.Stat   // the Wasm counters after the last Fire, Reset or restore
 	saved []plugins.Problem // one per file whose last save failed
 	notes []plugins.Problem // what this game's restore and saves reported, without repeats
+	held  []heldBlob        // the sizes of the last save's or restore's blobs, for States
 }
 
 var (
@@ -63,6 +67,9 @@ func newScriptMux(ps []modding.Plugin, o wasmhost.Options) *scriptMux {
 		m.wasm = wasmhost.New(wps, o)
 	}
 	for _, p := range ps {
+		if len(p.Scripts)+len(p.Wasm) > 0 {
+			m.ids = append(m.ids, p.Manifest.ID)
+		}
 		if len(p.Scripts) > 0 {
 			caps, legacy := modding.CapsOf(p.Manifest)
 			sp := starlarkhost.Plugin{ID: p.Manifest.ID, Caps: caps, Declared: !legacy}
@@ -71,6 +78,9 @@ func newScriptMux(ps []modding.Plugin, o wasmhost.Options) *scriptMux {
 			}
 			h := starlarkhost.New([]starlarkhost.Plugin{sp})
 			m.stars, m.segs = append(m.stars, h), append(m.segs, h)
+			for _, f := range h.StateFiles() {
+				m.starSt = append(m.starSt, starState{h: h, StateFile: f})
+			}
 		}
 		if len(p.Wasm) > 0 {
 			m.segs = append(m.segs, m.wasm.Plugin(p.Manifest.ID))
@@ -103,28 +113,53 @@ func (m *scriptMux) Uses(hk scripting.Hook) bool {
 	return false
 }
 
-// SaveBlobs saves every live Wasm file with state, in load order then
-// path. A failed save leaves the file out, records one Problem for it
-// (replaced on a repeat, cleared by a later success) and never touches
-// the game.
+// SaveBlobs saves every live file with state, per plugin in load order:
+// its Starlark files with a state, in path order, then its Wasm files
+// with state, in path order (a Wasm-only run saves as before). A failed
+// save leaves the file out, records one Problem for it (replaced on a
+// repeat, cleared by a later success) and never touches the game. The
+// blobs' sizes are kept for States.
 func (m *scriptMux) SaveBlobs() []modstate.Blob {
-	if m.wasm == nil {
+	if m.source() == nil {
 		return nil
 	}
-	var out []modstate.Blob
-	for _, s := range m.wasm.Stats() {
-		if !s.State || s.Off {
-			continue
-		}
-		data, err := m.wasm.Save(s.Plugin, s.File)
-		if err != nil {
-			m.noteSave(s.Plugin, s.File, "mod state not saved: "+err.Error())
-			continue
-		}
-		m.noteSave(s.Plugin, s.File, "")
-		out = append(out, modstate.Blob{Plugin: s.Plugin, File: s.File, Data: data})
+	var stats []wasmhost.Stat
+	if m.wasm != nil {
+		stats = m.wasm.Stats()
 	}
+	var out []modstate.Blob
+	for _, id := range m.ids {
+		for _, f := range m.starSt {
+			if f.Plugin != id {
+				continue
+			}
+			data, err := f.h.SaveState(f.Plugin, f.Path)
+			out = m.saveOne(out, f.Plugin, f.Path, data, err)
+		}
+		for _, s := range stats {
+			if s.Plugin != id || !s.State || s.Off {
+				continue
+			}
+			data, err := m.wasm.Save(s.Plugin, s.File)
+			out = m.saveOne(out, s.Plugin, s.File, data, err)
+		}
+	}
+	m.hold(out)
 	return out
+}
+
+// saveOne appends the file's blob to out (none for a nil one: no state)
+// and sets or clears its save Problem.
+func (m *scriptMux) saveOne(out []modstate.Blob, plugin, file string, data []byte, err error) []modstate.Blob {
+	if err != nil {
+		m.noteSave(plugin, file, "mod state not saved: "+err.Error())
+		return out
+	}
+	m.noteSave(plugin, file, "")
+	if data == nil {
+		return out
+	}
+	return append(out, modstate.Blob{Plugin: plugin, File: file, Data: data})
 }
 
 // noteSave sets (msg != "") or clears the save Problem of one file.
@@ -146,18 +181,22 @@ func (m *scriptMux) noteSave(plugin, file, msg string) {
 	}
 }
 
-// Reset starts a new game: fresh Wasm instances, no restore notes, the
-// save Problems of files that still keep state, and fresh counters.
-// Starlark keeps no state, and a Starlark file turned off stays off for
-// the run, as before.
+// Reset starts a new game: fresh Wasm instances, no Starlark plugin
+// state, no restore notes, no saved sizes, the save Problems of Wasm
+// files that still keep state (a Starlark save cannot fail), and fresh
+// counters. A Starlark file turned off
+// stays off for the run, as before.
 func (m *scriptMux) Reset() {
 	if m.wasm != nil {
 		m.wasm.Reset()
 	}
+	for _, h := range m.stars {
+		h.ResetState()
+	}
 	m.refresh()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.notes = nil
+	m.notes, m.held = nil, nil
 	kept := m.saved[:0]
 	for _, p := range m.saved {
 		if m.keepsStateLocked(p.Plugin, p.File) {
@@ -208,19 +247,21 @@ func (m *scriptMux) host() scripting.Host {
 	return m
 }
 
-// source is m as g's mod state source; nil with no Wasm host.
+// source is m as g's mod state source; nil with no Wasm host and no
+// Starlark file that keeps state (today's path).
 func (m *scriptMux) source() modstate.Source {
-	if m.wasm == nil {
+	if m.wasm == nil && len(m.starSt) == 0 {
 		return nil
 	}
 	return m
 }
 
-// restore hands the Wasm files the state the loaded save g held. A blob
-// for a file that is not loaded with state is dropped; a rejected one
-// leaves its file on with fresh state (a trap turns it off through the
-// host's own Problem). Every note is a Warn Problem on Late, and one
-// in-game message names them.
+// restore hands the Starlark and Wasm files the state the loaded save g
+// held. A blob for a file that is not loaded with state is dropped; a
+// rejected one (newer, no migrate, a failed migrate) leaves its file on
+// with fresh state (a Wasm trap turns it off through the host's own
+// Problem). Every note is a Warn Problem on Late, and one in-game message
+// names them.
 func (m *scriptMux) restore(g *appgame.Game) {
 	blobs, checked := appgame.TakeLoadedModState(g)
 	var notes []plugins.Problem
@@ -230,19 +271,29 @@ func (m *scriptMux) restore(g *appgame.Game) {
 	for _, n := range checked {
 		note(n.Plugin, n.File, n.Msg)
 	}
+	var held []modstate.Blob
 	for _, b := range blobs {
-		switch {
-		case m.wasm == nil:
+		var err error
+		switch h := m.starOf(b.Plugin, b.File); {
+		case h != nil:
+			err = h.LoadState(b.Plugin, b.File, b.Data)
+		case m.source() == nil:
 			note(b.Plugin, b.File, "mod state dropped: plugin or file not loaded")
+			continue
 		case !m.keepsState(b.Plugin, b.File):
 			note(b.Plugin, b.File, "mod state dropped: file no longer loaded")
+			continue
 		default:
-			if err := m.wasm.Load(b.Plugin, b.File, b.Data); err != nil {
-				note(b.Plugin, b.File, "mod state not restored: "+err.Error())
-			}
+			err = m.wasm.Load(b.Plugin, b.File, b.Data)
 		}
+		if err != nil {
+			note(b.Plugin, b.File, "mod state not restored: "+err.Error())
+			continue
+		}
+		held = append(held, b)
 	}
 	m.refresh()
+	m.hold(held)
 	if fresh := m.addNotes(notes); len(fresh) > 0 {
 		g.Enqueue(command.Command{Kind: command.ScriptMessage, Name: notice("Plugin mod state on load: ", fresh)})
 	}

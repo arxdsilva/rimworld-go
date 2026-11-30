@@ -45,7 +45,8 @@ func scriptPlugins(c runContent) []modding.Plugin {
 // withScripts gives m to the games the player starts (wizard colonies)
 // and loads, restores a loaded save's mod state, reports what a save
 // dropped from it, and feeds the Plugins screens (the problems found while
-// playing, the Wasm counters). The dev scenes (cfg.NewSim) get none. A nil m (captures) leaves cfg as it is.
+// playing, the Wasm counters, and the saved plugin state when a file keeps
+// state). The dev scenes (cfg.NewSim) get none. A nil m (captures) leaves cfg as it is.
 // A failed build or load leaves the mux, and the running game, as they
 // were.
 func withScripts(cfg uiadapter.AppConfig, m *scriptMux) uiadapter.AppConfig {
@@ -83,6 +84,9 @@ func withScripts(cfg uiadapter.AppConfig, m *scriptMux) uiadapter.AppConfig {
 	cfg.Plugins.Late = m.Late
 	if m.wasm != nil {
 		cfg.Plugins.Stats = m.Stats
+	}
+	if m.source() != nil {
+		cfg.Plugins.States = m.States
 	}
 	return cfg
 }

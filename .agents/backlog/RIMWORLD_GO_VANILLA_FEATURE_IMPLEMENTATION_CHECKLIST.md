@@ -2811,13 +2811,13 @@ Hooks must have documented ordering.
 
 ## 38.4 Save support for plugins
 
--   [ ] **Plugin-owned persistent state**
+-   [x] **Plugin-owned persistent state** (PLG-051: Starlark `STATE_VERSION`/`ctx.state`/`set_state`, `starstate` codec; Wasm state shipped in PLG-063; QA VERIFIED, C1-C11 and W1-wasm C1-C5)
     -   Namespaced versioned blob/schema.
     -   Deterministic serialization.
--   [ ] **Plugin migration API**
+-   [x] **Plugin migration API** (PLG-051: Starlark `migrate` on a copy, failures leave the slot empty and the file on; Wasm optional `migrate` export, failures leave live memory untouched; QA VERIFIED)
 -   [x] **Missing-plugin save diagnostics** (SAV-025, PLG-050: the header lists the real load order, so `savefmt.MissingPlugins` names a plugin the save had and this run lacks)
 -   [x] **Plugin set stored in save metadata** (PLG-050: `Content.Plugins` is the load order, core first)
--   [-] **Content hash/replay compatibility** (SAV-025, PLG-043: `contentid.Of` fingerprints the run's frozen books, plugins included; replay compatibility not built)
+-   [-] **Content hash/replay compatibility** (SAV-025, PLG-043: `contentid.Of` fingerprints the run's frozen books, plugins included; replay version 2 records and checks the content hash (`CheckContent`, `simulate`); left: replaying plugin runs, finding F1)
 
 ## 38.5 Plugin UI
 
