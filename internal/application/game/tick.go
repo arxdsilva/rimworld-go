@@ -1789,7 +1789,7 @@ func (g *Game) itemAt(x, y int) entity.EntityID { return g.idx.ground.First(haul
 // putStack stores stack id, telling the ground index when it spawns, is
 // set down, picked up or moved (every write to the item store).
 func (g *Game) putStack(id entity.EntityID, st item.Stack) {
-	if o := g.stacks.Ref(id); o == nil || (o.Carrier == 0) != (st.Carrier == 0) || st.Carrier == 0 && (o.X != st.X || o.Y != st.Y) {
+	if o := g.stacks.Ref(id); o == nil || (o.Carrier == 0) != (st.Carrier == 0) || o.Kind != st.Kind || st.Carrier == 0 && (o.X != st.X || o.Y != st.Y) {
 		g.idx.ground.Moved()
 	}
 	g.stacks.Set(id, st)
