@@ -2939,14 +2939,14 @@ substantially larger colonies and maps with lower resource usage.
 
 ## 40.6 Performance acceptance
 
--   [ ] **100-colonist benchmark**
--   [ ] **500-colonist benchmark**
--   [ ] **1,000-colonist benchmark**
--   [ ] **100k item/plant benchmark**
--   [ ] **1024×1024 map benchmark**
--   [ ] **Long-run heap stability**
+-   [x] **100-colonist benchmark** (2026-11-30: scenario/perf/colony_test.go, TestColony100Budget: 0.154 ms best tick vs 2 ms)
+-   [x] **500-colonist benchmark** (2026-11-30: scenario/perf/colony_test.go, TestColony500FrameBudget: frame p99 about 2.2-3.4 ms vs 16.67 ms)
+-   [-] **1,000-colonist benchmark** (2026-11-30: TestColony1000FrameBudget exists; spec 16.67 ms frame not met sustainably: window means grow about 3, 6, 10 ms and last-window p99 reaches 19-29 ms; asserted only by baseline guards, last-window mean <= 21 ms and last/first ratio <= 6; PERF-016, finding colony1000-tick-growth)
+-   [x] **100k item/plant benchmark** (2026-11-30: scenario/scale_accept_test.go, TestCrowd100kBudget, TestCrowdTickCostFlat)
+-   [x] **1024×1024 map benchmark** (2026-11-30: scenario/scale_accept_test.go, TestMap1024, TestMapScalingPerCell)
+-   [x] **Long-run heap stability** (2026-11-30: scenario/perf/heap_test.go, TestHeapStable; tolerance has about 4 MiB absolute slack, PERF-016)
 -   [x] **No goroutine-per-pawn/entity** (2026-11-20 audit: arch/gostmt_test.go TestNoGoStatementsInSim)
--   [ ] **No hidden full-world scans in hot phases**
+-   [x] **No hidden full-world scans in hot phases** (2026-11-30: game/scan_budget_test.go, TestNoFullScans with an allowlist: the two GAR-010/#534 entries and three recorded findings, PERF-016)
 
 ------------------------------------------------------------------------
 
