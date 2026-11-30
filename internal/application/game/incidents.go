@@ -983,7 +983,7 @@ func (h windfallHost) MeteorFree(x, y int) bool {
 func (h windfallHost) Cheer(now, until uint64) int {
 	ids := h.g.homeColonists()
 	for _, id := range ids {
-		h.g.memories[id] = h.g.memories[id].AddLabeledUntil(mood.SkySong, 0, 0, "", now, until)
+		h.g.memories[id] = thoughtsOf(h.g).AddLabeledUntil(h.g.memories[id], mood.SkySong, 0, 0, "", now, until)
 	}
 	return len(ids)
 }

@@ -354,4 +354,5 @@ var keys = [numKinds]string{
 	RecreationDeprived:         "recreation_deprived",
 	RecreationSatisfied:        "recreation_satisfied",
 	FatalOrganHarvest:          "fatal_organ_harvest",
+	SkySong:                    "sky_song",
 }
