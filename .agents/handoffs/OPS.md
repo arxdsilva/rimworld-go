@@ -268,6 +268,14 @@ Issue template for every new issue · 2026-11-27 · this commit
 - Boxes: none: process docs, no checklist, spec or gap row covers issue shape
 - Open: the 184 open findings were rewritten to this template by hand (not in this change)
 
+## CI-008-parallel-test-jobs
+CI test job split into parallel legs · 2026-11-29 · this commit
+- Changed: `test.yml` has a `checks` job (gofmt, vet, lint, vuln, gosec) and a `test` matrix (`game`, `ebiten`, `rest`, `fail-fast: false`, 25 min each); `release.yml` has the same matrix (vet runs in the `rest` leg) and `build` still needs every leg plus `golden`. `scripts/ci_test.sh [game|ebiten|rest|all|<log>]`: `game` and `ebiten` run one heavy binary at `-p 1`, `rest` runs the complementary `go list` at `-p 2`, `all` (the default) keeps the old order; an unknown argument exits 2. Every mode writes the same annotations from its own log.
+- Numbers: the cancelled #414 run on a slow runner took ebiten 305 s, game 444 s and the rest over 5.8 min after 1.5 min of prebuild, all in one 25-minute job; a normal runner took 16.5 min for the step (ebiten 203 s, game 285 s, rest about 7.4 min). Each leg now carries one of them.
+- Decisions: CI-001 (`-p 2` for the rest, memory) and CI-005 (heavy binaries alone, no `-run` sharding) hold unchanged; the heavy legs skip the `-exec true` prebuild because each builds only its own binary. The package lists are the same as before, so no test is dropped or run twice (game + ebiten + rest + scalegolden = `go list ./...`, 319 packages). Each leg installs its own xvfb and LINUX_DEPS.
+- Boxes: none: CI plumbing, no checklist, spec or gap row covers it
+- Open: Go test speed stays with #449.
+
 ## DOCS-007-issue-priority-and-size
 Priority and size rubric for every issue · 2026-11-27 · this commit
 - Changed: `.agents/templates/ISSUE.md` gains a Priority table (P0..P3, built on the existing label meanings and MASTER_SPEC §73 milestones) and a Size table (`size: XS`..`XL`); every issue carries type, priority and size labels, and the template's Impact line states both with a reason

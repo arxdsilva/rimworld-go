@@ -27,7 +27,8 @@ env:
     libxrandr-dev libxxf86vm-dev libasound2-dev pkg-config
 
 jobs:
-  test:
+  checks:
+    # Static checks, in their own job so the test legs start at once.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -38,7 +39,7 @@ jobs:
           cache: true
       - run: |
           # shellcheck disable=SC2086 # LINUX_DEPS is a word list
-          sudo apt-get update && sudo apt-get install -y $LINUX_DEPS xvfb
+          sudo apt-get update && sudo apt-get install -y $LINUX_DEPS
       - name: gofmt
         run: |
           out=$(gofmt -l cmd internal pkg)
@@ -47,13 +48,32 @@ jobs:
       - run: make lint
       - run: make vuln
       - run: make gosec
-      # -p 2: on 4 vCPUs the two big binaries otherwise starve each other towards
-      # the per-binary timeout (.agents/handoffs/OPS.md#ci-001-race-budget-and-memory).
-      - run: scripts/ci_test.sh
+
+  test:
+    # One leg per set of packages (scripts/ci_test.sh): the two heavy binaries
+    # each get a runner to themselves (CI-005) and everything else shares a
+    # third at -p 2 (CI-001), so no job is near its budget
+    # (.agents/handoffs/OPS.md#ci-008-parallel-test-jobs).
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [game, ebiten, rest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: |
+          # shellcheck disable=SC2086 # LINUX_DEPS is a word list
+          sudo apt-get update && sudo apt-get install -y $LINUX_DEPS xvfb
+      - run: scripts/ci_test.sh ${{ matrix.set }}
 
   golden:
     # TestScaleGolden (AC-3): six seeded 20000-tick colonies pinned by state
-    # hash, under -race, in their own job so the test job keeps its budget.
+    # hash, under -race, in their own job so the test legs keep their budget.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

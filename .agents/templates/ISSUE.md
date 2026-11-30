@@ -18,7 +18,7 @@ All eight sections, in order: Summary, Where, Evidence, Expected vs actual, Impa
 
 Three labels, always: one type, one `priority: P0`..`P3`, one `size: XS`..`XL`. Keep labels a tool adds (`loops-finding`, `spec-backlog`).
 
-Type: `bug` (game behaviour is wrong), `debt` (works, but a shortcut, cleanup, comment or test gap to repay), `flaky` (timing- or load-dependent result), `spec-gap` (an AC or spec row left unmet), `infra` (CI, loops harness, scanners, machine setup).
+Type: `bug` (game behaviour is wrong), `debt` (works, but a shortcut, cleanup, comment or test gap to repay), `flaky` (timing- or load-dependent result), `spec-gap` (an AC or spec row left unmet; a new or optional feature no spec covers yet is also `spec-gap`, naming in Refs the spec it should join), `infra` (CI, loops harness, scanners, machine setup).
 
 ## Priority
 
