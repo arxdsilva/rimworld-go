@@ -36,7 +36,14 @@ env:
 
 jobs:
   test:
+    # The same legs as test.yml (scripts/ci_test.sh): the two heavy binaries
+    # alone (CI-005), everything else at -p 2 (CI-001).
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [game, ebiten, rest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -45,14 +52,13 @@ jobs:
       - run: |
           # shellcheck disable=SC2086 # LINUX_DEPS is a word list
           sudo apt-get update && sudo apt-get install -y $LINUX_DEPS xvfb
-      - run: go vet ./...
-      # -p 2: on 4 vCPUs the two big binaries otherwise starve each other towards
-      # the per-binary timeout (.agents/handoffs/OPS.md#ci-001-race-budget-and-memory).
-      - run: scripts/ci_test.sh
+      - if: matrix.set == 'rest'
+        run: go vet ./...
+      - run: scripts/ci_test.sh ${{ matrix.set }}
 
   golden:
     # TestScaleGolden (AC-3): six seeded 20000-tick colonies pinned by state
-    # hash, under -race, in their own job so the test job keeps its budget.
+    # hash, under -race, in their own job so the test legs keep their budget.
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
