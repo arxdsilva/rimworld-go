@@ -216,6 +216,9 @@ type Weathering interface {
 	Pos(id entity.EntityID) (x, y int, ok bool)
 	Outfit(id entity.EntityID) Outfit
 	SetOutfit(id entity.EntityID, o Outfit)
+	// Asleep: (x, y)'s chunk is Sleeping, so no perishable stack lies
+	// loose there (game/activity, 40.1).
+	Asleep(x, y int) bool
 }
 
 // Workshop is what bench work speed, forge fuel and sculptures read and

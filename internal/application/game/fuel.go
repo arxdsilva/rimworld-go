@@ -4,6 +4,7 @@
 package game
 
 import (
+	"rimworld-go/internal/application/game/activity"
 	"rimworld-go/internal/application/game/aqua"
 	"rimworld-go/internal/application/game/industry"
 	"rimworld-go/internal/application/game/postpone"
@@ -127,10 +128,12 @@ func (g *Game) burning(bid entity.EntityID, b construction.Building) bool {
 // reads which burn for their heat). A campfire banks down in warm air and
 // flares up again in cool air.
 func (g *Game) burnFuel() {
+	act := activityOf(g)
+	act.SyncBurners(activityHost{g}, uint64(g.clock.Now()))
 	for _, bid := range g.fuelUsers() {
 		b, ok := g.bldgs.Get(bid)
-		if !ok || g.fuel[bid] <= 0 {
-			continue
+		if !ok || act.Skip(activity.Buildings, b.X, b.Y) || g.fuel[bid] <= 0 {
+			continue // 40.1: a Sleeping chunk holds no fuelled burner
 		}
 		spec, isFuel := fuelSpec(b.Kind)
 		if !isFuel {

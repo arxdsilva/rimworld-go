@@ -49,6 +49,7 @@ type fakeHost struct {
 	msgs         []string
 	drops        []item.Stack
 	butchered    []entity.EntityID // FOOD-3: ButcheredHuman calls
+	asleep       map[[2]int]bool   // 40.1: Weathering.Asleep tiles
 	fakeMakers                     // condition_test.go (PRD-2): the craft dice, inspirations, weather and outfits
 	fakePrep                       // fake_prep_test.go (CSE-018, 029…035): habits and packs, all off
 	fakeWorkshop                   // fake_workshop_test.go (PRD-3): light, rooms, forge fuel, sculptures
@@ -137,6 +138,9 @@ func (f *fakeHost) Stack(id entity.EntityID) (item.Stack, bool) {
 	st, ok := f.stacks[id]
 	return st, ok
 }
+
+// Asleep: tiles marked asleep (40.1, condition_activity_test.go); none by default.
+func (f *fakeHost) Asleep(x, y int) bool { return f.asleep[[2]int{x, y}] }
 func (f *fakeHost) Carry(carrier, stack entity.EntityID, take int) entity.EntityID {
 	st := f.stacks[stack]
 	if st.Qty <= take {

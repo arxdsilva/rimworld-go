@@ -5,10 +5,14 @@ package game
 
 import (
 	"runtime"
+	"slices"
 	"sync"
 	"weak"
 
+	"rimworld-go/internal/application/game/activity"
 	"rimworld-go/internal/application/game/mapview"
+	"rimworld-go/internal/domain/economy/item"
+	"rimworld-go/internal/domain/sim/entity"
 	"rimworld-go/internal/domain/world/chunk"
 )
 
@@ -102,6 +106,93 @@ func (g *Game) chunkKey() [7]uint64 {
 	v := g.viewKey()
 	return [7]uint64{v[0], v[1], g.structVer, uint64(len(g.itemIDs)), uint64(len(g.plantIDs)), uint64(len(g.bldgIDs)), uint64(len(g.frameIDs))}
 }
+
+// ChunkActivityView is the current map's chunk activity read model (40.1).
+type ChunkActivityView = activity.View
+
+// ChunkActivity reads the current map's activity index; never builds or mutates it.
+func (g *Game) ChunkActivity() ChunkActivityView { return activityOf(g).View() }
+
+// ChunkActivityAt is chunk (cx, cy)'s activity on the current map.
+func (g *Game) ChunkActivityAt(cx, cy int) chunk.Activity { return activityOf(g).Level(cx, cy) }
+
+// activityOf is g's current map's index: a function, so Game's method budget holds.
+func activityOf(g *Game) *activity.Index { return &g.chunkAct }
+
+// actStack is stack st's tile and upkeep state for the activity hooks (nil:
+// absent), with the rot gate's own tests: Loose is Carrier == 0,
+// Perishable is Shelf() > 0.
+func actStack(st *item.Stack) activity.StackAt {
+	if st == nil {
+		return activity.StackAt{}
+	}
+	return activity.StackAt{X: int32(st.X), Y: int32(st.Y), Present: true, Loose: st.Carrier == 0, Perishable: st.Shelf() > 0}
+}
+
+// activityHost is the current map as the activity index reads it (40.1):
+// values only, appended to the index's buffers. Its list scans run only on
+// a census or a stamp change.
+type activityHost struct{ g *Game }
+
+func (h activityHost) Creatures(buf []activity.Mark) []activity.Mark {
+	g, buf := h.g, slices.Grow(buf, h.g.creatureCount()) // one allocation while the buffer grows to the map
+	for _, ids := range [...][]entity.EntityID{g.pawnIDs, g.raiderIDs, g.animalIDs} {
+		for _, id := range ids {
+			if p, ok := g.positions.Get(id); ok {
+				buf = append(buf, activity.Mark{X: int32(p.X), Y: int32(p.Y), Hostile: g.isRaider(id)})
+			}
+		}
+	}
+	return buf
+}
+func (h activityHost) Frames(buf []activity.Cell) []activity.Cell {
+	for _, id := range h.g.frameIDs {
+		if f := h.g.frames.Ref(id); f != nil {
+			buf = append(buf, activity.Cell{X: int32(f.X), Y: int32(f.Y)})
+		}
+	}
+	return buf
+}
+func (h activityHost) FireChunks() []uint16 { return h.g.fire.rt.chunk }
+func (h activityHost) GrowingGrass(c int) bool {
+	gr := h.g.grassSt().growing
+	return c >= 0 && c < len(gr) && len(gr[c]) > 0
+}
+func (h activityHost) Plants(buf []activity.Cell) []activity.Cell {
+	buf = slices.Grow(buf, len(h.g.plantIDs))
+	for _, id := range h.g.plantIDs {
+		if p := h.g.plants.Ref(id); p != nil {
+			buf = append(buf, activity.Cell{X: int32(p.X), Y: int32(p.Y)})
+		}
+	}
+	return buf
+}
+func (h activityHost) Stacks(buf []activity.StackAt) []activity.StackAt {
+	buf = slices.Grow(buf, len(h.g.itemIDs))
+	for _, id := range h.g.itemIDs {
+		if st := h.g.stacks.Ref(id); st != nil {
+			buf = append(buf, actStack(st))
+		}
+	}
+	return buf
+}
+func (h activityHost) Burners(buf []activity.Cell) []activity.Cell {
+	for _, id := range h.g.fuelUsers() {
+		if b := h.g.bldgs.Ref(id); b != nil && h.g.fuel[id] > 0 {
+			buf = append(buf, activity.Cell{X: int32(b.X), Y: int32(b.Y)})
+		}
+	}
+	return buf
+}
+
+// Stamp: the stores are pointers (compared with ==); the plant and stack
+// counts are the stores' own, which the hooks follow write for write.
+func (h activityHost) Stamp() activity.Stamp {
+	g := h.g
+	return activity.Stamp{W: g.grid.Width(), H: g.grid.Height(), PlantStore: g.plants, StackStore: g.stacks, BldgStore: g.bldgs,
+		Plants: g.plants.Len(), Stacks: g.stacks.Len(), Bldgs: len(g.bldgIDs), Fuel: len(g.fuel), StructVer: g.structVer, LightVer: g.light.ver}
+}
+func (h activityHost) SelfCheck() bool { return checkIndex(h.g) }
 
 // ChunkLayer is chunk (cx, cy)'s share of the current World() (a zero
 // view off the map).

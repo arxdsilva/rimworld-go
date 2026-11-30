@@ -7,6 +7,7 @@ import (
 	"rimworld-go/internal/domain/sim/command"
 	"slices"
 
+	"rimworld-go/internal/application/game/activity"
 	"rimworld-go/internal/application/game/mapview"
 	"rimworld-go/internal/application/game/postpone"
 	"rimworld-go/internal/application/scripting"
@@ -296,6 +297,7 @@ func (h craftWeather) Pos(id entity.EntityID) (int, int, bool) {
 }
 func (h craftWeather) Outfit(id entity.EntityID) craft.Outfit       { return h.g.apparel[id] }
 func (h craftWeather) SetOutfit(id entity.EntityID, o craft.Outfit) { h.g.apparel[id] = o }
+func (h craftWeather) Asleep(x, y int) bool                         { return activityOf(h.g).Skip(activity.Items, x, y) }
 
 // craftShop: bench light and room, forge fuel and sculptures (PRD-3).
 type craftShop struct{ g *Game }

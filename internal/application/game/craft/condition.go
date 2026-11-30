@@ -41,8 +41,8 @@ func (c *Condition) Rot(interval int) {
 	c.gone, c.lost = c.gone[:0], c.lost[:0]
 	for _, id := range h.ItemIDs() {
 		st, ok := h.Stack(id)
-		if !ok || st.Shelf() == 0 {
-			continue
+		if !ok || st.Carrier == 0 && h.Asleep(st.X, st.Y) || st.Shelf() == 0 {
+			continue // 40.1: an asleep chunk holds no loose perishable stack
 		}
 		x, y := st.X, st.Y
 		if st.Carrier != 0 {

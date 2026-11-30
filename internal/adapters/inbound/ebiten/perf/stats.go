@@ -4,6 +4,7 @@
 package perf
 
 import (
+	"rimworld-go/internal/application/game/activity"
 	"runtime/metrics"
 	"slices"
 	"time"
@@ -95,6 +96,7 @@ type Stats struct {
 	Held                 int
 	HeapMiB              int
 	GCPerMin             float64
+	Activity             activity.View // chunk activity (40.1), as of the refresh
 }
 
 // percentile is the q quantile of d (0 for none), q in [0,1).
@@ -182,6 +184,7 @@ func (m *Meter) refresh(now time.Time) {
 	dr = r.Draw.Last(RingLen, nil)
 	st := FrameStats(fr, up, dr)
 	e := m.sh.Env()
+	st.Activity = e.Activity
 	if !c.frozen {
 		if e.InGame {
 			st.TicksPerUpdate = float64(e.Stepped)
