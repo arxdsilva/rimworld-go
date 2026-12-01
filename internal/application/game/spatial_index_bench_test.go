@@ -10,6 +10,7 @@ import (
 	"rimworld-go/internal/application/game/crowd"
 	"rimworld-go/internal/application/game/spatial"
 	"rimworld-go/internal/domain/animal"
+	"rimworld-go/internal/domain/combat/weapon"
 	"rimworld-go/internal/domain/economy/item"
 	"rimworld-go/internal/domain/sim/entity"
 )
@@ -190,9 +191,25 @@ func BenchmarkFoesNear(b *testing.B) {
 		}
 	})
 	b.Run("scan", func(b *testing.B) {
+		// the same query without the index: the full roster, the same
+		// foe-candidate, kind and distance checks, the same callback work.
 		b.ReportAllocs()
+		n := 0
+		visit := func(id entity.EntityID, kind uint8, isFoe bool) {
+			if kind&(crowd.Raider|crowd.Animal) == 0 || !isFoe {
+				return
+			}
+			if p, ok := g.positions.Get(id); ok && weapon.Distance(20, 20, p.X, p.Y) <= 12 {
+				n++
+			}
+		}
 		for b.Loop() {
-			oracleWithin(g, 20, 20, 12, crowd.Raider|crowd.Animal)
+			for _, id := range g.raiderIDs {
+				visit(id, crowd.Raider, true)
+			}
+			for _, id := range g.animalIDs {
+				visit(id, crowd.Animal, f.Candidate(id))
+			}
 		}
 	})
 }

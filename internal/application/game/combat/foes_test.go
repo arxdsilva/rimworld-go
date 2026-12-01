@@ -76,8 +76,12 @@ func TestFoesReplaceRosterScans(t *testing.T) {
 			f.beast(4, 11, 5, animal.State{Species: animal.Deer}) // calm and nearer
 			f.beast(3, 12, 5, c.a)
 			s.AutoEngage(1)
-			if got := f.jobs[1].Kind == job.Attack && f.jobs[1].Target == 3; got != c.want {
-				t.Errorf("%s foes=%v: engaged %v (%+v), want %v", c.name, withFoes, got, f.jobs[1], c.want)
+			j := f.jobs[1]
+			if c.want && (j.Kind != job.Attack || j.Target != 3) {
+				t.Errorf("%s foes=%v: want an attack on 3, got %+v", c.name, withFoes, j)
+			}
+			if !c.want && j.Kind == job.Attack { // no attack at all, not even on the calm decoy 4
+				t.Errorf("%s foes=%v: want no attack, got %+v", c.name, withFoes, j)
 			}
 			if got := s.Threatened(f.now); got != c.want {
 				t.Errorf("%s foes=%v: threat %v, want %v", c.name, withFoes, got, c.want)
