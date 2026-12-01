@@ -35,6 +35,13 @@ IMPACT_RE = re.compile(r"Priority: P([0-3])\b.*· Size: (XS|S|M|L|XL)\b")
 ITEM_RE = re.compile(r"^\s*[-*] \[( |x|X)\] (.*)$")
 MARKER_RE = re.compile(r"\([^()]*?,\s*P([0-3])\)")
 DUP_RE = re.compile(r"Possible duplicate of #(\d+)")
+EVERY_LANE_RE = re.compile(r"fails every lane", re.I)
+PRIORITIES = ("P0", "P1", "P2", "P3")
+# Exit codes: 0 clean, 1 findings, 2 tool failure (gh/IO/JSON error; callers must not touch labels).
+EXIT_TOOL_FAILURE = 2
+# The ISSUE.md table row each rule decides by, named in the explanation comment.
+ROW_TEXT = {"R1": "spec-backlog: sized from its unchecked items",
+            "R3": "a loops-area issue is at most P2 unless it fails every lane"}
 
 Suggestion = namedtuple("Suggestion", "number field current proposed rule applicable remove",
                         defaults=((),))
@@ -100,9 +107,15 @@ def lint_issue(issue, sub_issues=None):
     prios = priorities(issue)
     if len(prios) != 1:
         out.append(("L2", "expected exactly one priority label, found %d" % len(prios)))
+    for p in prios:
+        if p not in PRIORITIES:
+            out.append(("L2", "unknown priority label 'priority: %s' (expected P0-P3)" % p))
     szs = sizes(issue)
     if len(szs) != 1:
         out.append(("L3", "expected exactly one size label, found %d" % len(szs)))
+    for z in szs:
+        if z not in SIZES:
+            out.append(("L3", "unknown size label 'size: %s' (expected %s)" % (z, ", ".join(SIZES))))
     tracker = "tracker" in names
     if "XL" in szs and not tracker:
         out.append(("L4", "size: XL requires the tracker label (split it into sub-issues)"))
@@ -192,12 +205,17 @@ def suggest_issue(issue, pool):
             eff_prio = want
         if items:
             want = size_for_count(len(items), title)
+            # XL needs the tracker label and sub-issues (L4): a human splits it.
             if szs != [want]:
-                out.append(Suggestion(n, "size", cur(szs), want, "R1", True,
+                out.append(Suggestion(n, "size", cur(szs), want, "R1", want != "XL",
                                       tuple("size: " + s for s in szs)))
-    if title.startswith("loops:") and eff_prio in ("P0", "P1"):
+    every_lane = eff_prio == "P0" and EVERY_LANE_RE.search(issue.get("body") or "")
+    if title.startswith("loops:") and eff_prio in ("P0", "P1") and not every_lane:
         out = [s for s in out if s.field != "priority"]
-        out.append(Suggestion(n, "priority", cur(prios), "P2", "R3", True,
+        # --apply edits labels only: leave it to a human when the Impact line would disagree.
+        impact = IMPACT_RE.search(impact_line(issue.get("body")) or "")
+        keep_body = not (body_rules_apply(issue, names) and impact and impact.group(1) != "2")
+        out.append(Suggestion(n, "priority", cur(prios), "P2", "R3", keep_body,
                               tuple("priority: " + p for p in prios)))
     m = DUP_RE.search(refs_text(issue.get("body")))
     if m:
@@ -266,19 +284,20 @@ def cmd_lint(args):
 
 
 def apply_suggestion(s, args):
+    """Comment first, then edit: a failed comment leaves the old label, so a rerun redoes both."""
+    text = "%s %s → %s (%s: %s)" % (s.field.capitalize(), s.current, s.proposed, s.rule, ROW_TEXT[s.rule])
+    fd, path = tempfile.mkstemp(suffix=".md")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        run_gh(["gh", "issue", "comment", str(s.number), "--repo", args.repo, "--body-file", path])
+    finally:
+        os.unlink(path)
     cmd = ["gh", "issue", "edit", str(s.number), "--repo", args.repo]
     for name in s.remove:
         cmd += ["--remove-label", name]
     cmd += ["--add-label", "%s: %s" % (s.field, s.proposed)]
     run_gh(cmd)
-    if s.field == "priority":
-        fd, path = tempfile.mkstemp(suffix=".md")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write("Priority %s → %s: %s" % (s.current, s.proposed, s.rule))
-            run_gh(["gh", "issue", "comment", str(s.number), "--repo", args.repo, "--body-file", path])
-        finally:
-            os.unlink(path)
 
 
 def cmd_suggest(args):
@@ -310,7 +329,12 @@ def main(argv=None):
     args = p.parse_args(argv)
     if getattr(args, "apply", False) and args.input:
         p.error("--apply cannot be combined with --input")
-    return cmd_lint(args) if args.cmd == "lint" else cmd_suggest(args)
+    try:
+        return cmd_lint(args) if args.cmd == "lint" else cmd_suggest(args)
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+        detail = getattr(exc, "stderr", None) or exc
+        print("issue_triage: tool failure: %s" % str(detail).strip(), file=sys.stderr)
+        return EXIT_TOOL_FAILURE
 
 
 if __name__ == "__main__":

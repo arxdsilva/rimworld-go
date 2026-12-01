@@ -50,6 +50,13 @@ class LintTests(unittest.TestCase):
         self.assertEqual(rules(it.lint_issue(issue(labels=("bug", "priority: P2")))), ["L3"])
         self.assertIn("L3", rules(it.lint_issue(issue(labels=("bug", "priority: P2", "size: S", "size: M")))))
 
+    def test_unknown_label_values(self):
+        old = "2026-01-01T00:00:00Z"
+        p = it.lint_issue(issue(labels=("bug", "priority: P9", "size: XXL"), body="free", created=old))
+        self.assertEqual(rules(p), ["L2", "L3"])
+        self.assertIn("P9", p[0][1])
+        self.assertIn("XXL", p[1][1])
+
     def test_l4_xl_needs_tracker(self):
         p = it.lint_issue(issue(labels=("bug", "priority: P2", "size: XL"), body=GOOD_BODY.replace("Size: S", "Size: XL")))
         self.assertEqual(rules(p), ["L4"])
@@ -209,6 +216,27 @@ class SuggestTests(unittest.TestCase):
         i = issue(4, title="loop: other", labels=("infra", "priority: P0", "size: S"))
         self.assertEqual(self.run_suggest(i), [])
 
+    def test_r3_every_lane_p0_exception(self):
+        body = "## Impact\nPriority: P0 (fails every lane) · Size: S\n"
+        i = issue(4, title="loops: harness crash", labels=("infra", "priority: P0", "size: S"), body=body)
+        self.assertEqual(self.run_suggest(i), [])
+        # the exception is P0 only
+        i = issue(4, title="loops: x", labels=("infra", "priority: P1", "size: S"), body="fails every lane")
+        self.assertEqual([s.rule for s in self.run_suggest(i)], ["R3"])
+
+    def test_r3_not_applicable_when_impact_disagrees(self):
+        i = issue(4, title="loops: x", labels=("infra", "priority: P1", "size: S"),
+                  body=GOOD_BODY.replace("Priority: P2", "Priority: P1"))
+        got = self.run_suggest(i)
+        self.assertEqual([(s.rule, s.applicable) for s in got], [("R3", False)])
+        ok = issue(4, title="loops: x", labels=("infra", "priority: P1", "size: S"), body=GOOD_BODY)
+        self.assertEqual([(s.rule, s.applicable) for s in self.run_suggest(ok)], [("R3", True)])
+
+    def test_r1_xl_is_manual(self):
+        body = "".join("- [ ] **i%d** (open, P3) x\n" % k for k in range(10))
+        got = [s for s in self.run_suggest(self.sb(body)) if s.field == "size"]
+        self.assertEqual([(s.proposed, s.applicable) for s in got], [("XL", False)])
+
     def test_r4_tracker_all_closed(self):
         labels = ("infra", "tracker", "priority: P2", "size: XL")
         done = issue(5, labels=labels, subIssues=3, subIssuesOpen=0)
@@ -310,25 +338,45 @@ class CliTests(unittest.TestCase):
         self.assertIn("priority: P3", edits[0])
         self.assertIn("priority: P1", edits[0])
         self.assertIn("size: M", edits[1])
-        self.assertEqual(bodies, ["Priority P3 → P1: R1"])
+        self.assertEqual(len(bodies), 2)
+        self.assertTrue(bodies[0].startswith("Priority P3 → P1 (R1: "))
+        self.assertTrue(bodies[1].startswith("Size XL → M (R1: "))
+        order = [c[2] for c in calls if c[:2] == ["gh", "issue"] and c[2] in ("comment", "edit")]
+        self.assertEqual(order, ["comment", "edit", "comment", "edit"])
         self.assertTrue(all(c[c.index("--repo") + 1] == "o/r" for c in edits))
         # never closes or edits titles/bodies
         flat = [a for c in calls for a in c]
         for forbidden in ("close", "--title", "--body"):
             self.assertNotIn(forbidden, flat)
 
-    def test_apply_does_not_comment_on_size_only(self):
+    def test_apply_comment_failure_keeps_label_unchanged(self):
         calls = []
 
         def fake(cmd):
             calls.append(list(cmd))
-            return json.dumps([issue(7, title="UI: x", labels=("spec-gap", "spec-backlog", "priority: P3", "size: XL"),
-                                     body="- [ ] **a** (open, P3) x\n")]) if cmd[:3] == ["gh", "issue", "list"] else ""
+            if cmd[:3] == ["gh", "issue", "list"]:
+                return json.dumps([issue(7, title="UI: x", labels=("spec-gap", "spec-backlog", "priority: P3", "size: S"),
+                                         body="- [ ] **a** (open, P1) x\n- [ ] **b** (open, P3) x\n")])
+            if cmd[:3] == ["gh", "issue", "comment"]:
+                raise it.subprocess.CalledProcessError(1, cmd, stderr="boom")
+            return ""
 
-        with mock.patch.object(it, "run_gh", side_effect=fake), contextlib.redirect_stdout(io.StringIO()):
-            it.main(["suggest", "--apply"])
-        self.assertFalse([c for c in calls if c[:3] == ["gh", "issue", "comment"]])
-        self.assertEqual(len([c for c in calls if c[:3] == ["gh", "issue", "edit"]]), 1)
+        with mock.patch.object(it, "run_gh", side_effect=fake), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = it.main(["suggest", "--apply"])
+        self.assertEqual(code, it.EXIT_TOOL_FAILURE)
+        self.assertFalse([c for c in calls if c[:3] == ["gh", "issue", "edit"]])
+
+    def test_tool_failure_exit_code(self):
+        def fake(cmd):
+            raise it.subprocess.CalledProcessError(1, cmd, stderr="network down")
+        err = io.StringIO()
+        with mock.patch.object(it, "run_gh", side_effect=fake), contextlib.redirect_stdout(io.StringIO()) as o, \
+                contextlib.redirect_stderr(err):
+            self.assertEqual(it.main(["lint", "--issue", "1"]), 2)
+            self.assertEqual(it.main(["lint"]), 2)
+        self.assertEqual(o.getvalue(), "")
+        self.assertIn("network down", err.getvalue())
 
     def test_live_fetch_command_and_subissues(self):
         calls = []
