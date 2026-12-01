@@ -2916,11 +2916,11 @@ substantially larger colonies and maps with lower resource usage.
 ## 40.4 Spatial indexes
 
 -   [x] **Entities at cell** (NG-1: per-cell indexes for plants, buildings, frames and items)
--   [ ] **Pawns in chunk/region**
--   [ ] **Items by category/region**
+-   [x] **Pawns in chunk/region** (2026-11-30: crowd.Index (application/game/crowd/index.go) answers Within, Nearest, At and InRoom for all creatures, scan-equal in scan order, rebuilt lazily at most once a tick; socialPartner uses InRoom (social.go:141); TestCrowdMatchesScan, TestRoomListsMatchScan, TestIndexMatchesScan)
+-   [-] **Items by category/region** (2026-11-30: haul.Ground keeps per-category loose-stack lists (haul/kinds.go Category, NearCategory; TestCategoryMatchesScan, TestNearCategoryMatchesScan); left: hasEdible (tick.go:827) and haulCands (tick.go:1017) stay on their scans, because the cold benches lost (HasEdible/cold 18.3 ms vs scan 1.7 µs; HaulCands/cold 5.66 ms vs 1.63 ms), and no room or region query for items exists)
 -   [x] **Work opportunities** (NG-1: maintained candidate sets for frames, deconstruct and harvest/cut marks, refuel and feed targets)
 -   [x] **Storage destinations** (2026-11-20 audit: game/zones.go storageCell by priority on zone.Stores/haul.Ground; storage_index_test.go)
--   [-] **Hostiles** (threat scans are indexed)
+-   [-] **Hostiles** (threat scans are indexed; 2026-11-30: threatActive (incidents.go:136) answers from a by-bucket hostile set rebuilt when the animal registry's ThreatVer moves (crowd/foes.go:21, animal_index.go:161); TestThreatActiveMatchesScan, TestFoeCandidateSuperset; left: combat target search (AutoEngage, combat/engage.go:33) stays on the creature grid, since the foe set was slower (239 µs vs 77 µs))
 -   [x] **Haulables** (stacks not already in a matching stockpile)
 -   [x] **Medical patients** (2026-11-20 audit: application/game/patients.go sorted patients index (TestPatientsIndexMatchesScan, med_contract_test.go))
 -   [x] **Fires** (2026-11-20 audit: application/game/fire.go reindexFires keeps cell and chunk lookups (fireIndex))
