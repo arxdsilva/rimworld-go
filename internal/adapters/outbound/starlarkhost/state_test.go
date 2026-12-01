@@ -330,14 +330,21 @@ func TestStateSaveLoadEqualsAContinuousRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	clear(caller) // the slot owns its own copy
-	out, _ := b.SaveState("p", stateFile)
+	out, err := b.SaveState("p", stateFile)
+	if err != nil || len(out) == 0 {
+		t.Fatalf("SaveState after LoadState = %x, %v", out, err)
+	}
 	out[len(out)-1] ^= 0xff // a returned blob is the caller's
 	if again, _ := b.SaveState("p", stateFile); !bytes.Equal(again, blob) {
 		t.Errorf("SaveState after the caller's writes = %x, want %x", again, blob)
 	}
 	var got []command.Command
 	for n := 4; n <= 6; n++ {
-		got = append(got, hour(b, n).Commands...)
+		r := hour(b, n)
+		if len(r.Commands) != 1 || len(r.Disabled) != 0 {
+			t.Fatalf("hour %d after LoadState = %+v", n, r)
+		}
+		got = append(got, r.Commands...)
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("loaded run = %+v,\nwant %+v", got, want)

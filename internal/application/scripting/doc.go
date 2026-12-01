@@ -215,8 +215,7 @@
 // 64 KiB encoded. Floats, sets, functions, ctx, pawns and structs cannot
 // be saved: set_state with one is an error and turns the file off.
 // Dicts come back in a canonical key order (by the keys' encoded bytes:
-// ints before strings, short strings by length first), not insertion
-// order, so the same state always saves the same bytes. A set_state takes effect when
+// ints before strings), not insertion order, so the same state always saves the same bytes. A set_state takes effect when
 // the call ends without an error, with the call's commands: ctx.state
 // reads the new value for the rest of the call, a call that fails or runs
 // over keeps the previous state, and the on_pawn calls of one tick commit

@@ -196,9 +196,15 @@ func TestStarStateMigratesOnLoad(t *testing.T) {
 	if late := m.Late(); len(late) != 0 {
 		t.Fatalf("Late = %+v", late)
 	}
+	if ss := m.States(); len(ss) != 1 || !ss[0].Saved || ss[0].Version != 1 || ss[0].Bytes != len(data1(t, data)) {
+		t.Fatalf("States after a migrating load = %+v, want the v1 blob's version and size", ss)
+	}
 	bs := m.SaveBlobs()
 	if len(bs) != 1 {
 		t.Fatalf("blobs after the migrate: %+v", bs)
+	}
+	if ss := m.States(); len(ss) != 1 || ss[0].Version != 2 || ss[0].Bytes != len(bs[0].Data) {
+		t.Fatalf("States after the re-save = %+v, want v2 and %d bytes", ss, len(bs[0].Data))
 	}
 	if v, s := blobValue(t, bs[0].Data); v != 2 || s != `{"count": 3}` {
 		t.Fatalf("re-saved: version %d, state %s", v, s)
@@ -225,6 +231,16 @@ func TestStarStateMigratesOnLoad(t *testing.T) {
 			t.Fatalf("without migrate: Late = %+v", late)
 		}
 	})
+}
+
+// data1 is the one blob of a save's mod state.
+func data1(t *testing.T, save []byte) []byte {
+	t.Helper()
+	bs := takeState(t, save)
+	if len(bs) != 1 {
+		t.Fatalf("blobs: %+v", bs)
+	}
+	return bs[0].Data
 }
 
 // C5 (38.4): a state the plugin cannot take is dropped with one note
