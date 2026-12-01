@@ -91,7 +91,8 @@ func TestFrozenAnswersFromScan(t *testing.T) {
 		var ix Index
 		queryEvery(&ix, f, rm, fo)
 		g0, f0, r0 := ix.Builds()
-		fg0, grid0 := ix.foes.gridBuilds, ix.grid.g
+		fg0 := ix.foes.gridBuilds
+		grid0 := gridEntries(&ix.grid.g) // a deep copy: a shallow Grid copy shares its backing arrays
 		f.now++
 		for _, id := range f.lists[2] { // move far: a stale grid would miss them
 			f.pos[id] = [2]int{rng.IntN(30), rng.IntN(30)}
@@ -109,7 +110,7 @@ func TestFrozenAnswersFromScan(t *testing.T) {
 		if gr := ix.Grid(f); gr == &ix.grid.g {
 			t.Fatalf("seed %d: frozen Grid returned the stale grid", seed)
 		}
-		if !sameGrid(&grid0, &ix.grid.g) {
+		if !slices.Equal(grid0, gridEntries(&ix.grid.g)) {
 			t.Fatalf("seed %d: frozen Grid wrote the index", seed)
 		}
 		f.frozen = false
@@ -117,13 +118,13 @@ func TestFrozenAnswersFromScan(t *testing.T) {
 	}
 }
 
-func sameGrid(a, b interface {
+// gridEntries is a fresh copy of every entry the grid holds.
+func gridEntries(g interface {
 	Each(x, y, r int, fn func(Entry) bool)
-}) bool {
-	var ea, eb []Entry
-	a.Each(0, 0, 1<<20, func(e Entry) bool { ea = append(ea, e); return true })
-	b.Each(0, 0, 1<<20, func(e Entry) bool { eb = append(eb, e); return true })
-	return slices.Equal(ea, eb)
+}) []Entry {
+	var out []Entry
+	g.Each(0, 0, 1<<20, func(e Entry) bool { out = append(out, e); return true })
+	return out
 }
 
 // mustPanic runs fn and returns its panic message ("" when none).
