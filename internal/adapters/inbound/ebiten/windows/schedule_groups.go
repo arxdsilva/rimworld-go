@@ -48,7 +48,7 @@ func (w Schedule) declareToolbar() {
 	x += schedGroupW + schedBarGap
 
 	g, has := w.groupFilter()
-	pawn, picked := w.pickedRow(rows)
+	pawn, picked := w.pickedLiving()
 	why := ""
 	switch {
 	case !has:
@@ -67,14 +67,15 @@ func (w Schedule) declareToolbar() {
 	}
 }
 
-// pickedRow is the colonist selected on the map when it is one of rows.
-func (w Schedule) pickedRow(rows []uint64) (entity.EntityID, bool) {
+// pickedLiving is the living colonist selected on the map, whether or not
+// the search and the group filter list it.
+func (w Schedule) pickedLiving() (entity.EntityID, bool) {
 	id, ok := w.sh.Selected()
 	if !ok {
 		return 0, false
 	}
-	for _, r := range rows[1:] {
-		if r == uint64(id) {
+	for _, p := range w.sh.Pawns() {
+		if p.ID == id && p.Status != "dead" {
 			return id, true
 		}
 	}

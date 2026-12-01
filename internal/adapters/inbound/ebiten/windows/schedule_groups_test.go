@@ -80,9 +80,13 @@ func TestScheduleCopyToGroup(t *testing.T) {
 	if !disabledReason(t, sh, w, ScheduleCopyID) {
 		t.Fatal("nobody selected: disabled")
 	}
-	sh.sel = 3 // filtered out of the rows
+	sh.sel = 3 // outside the group: still a valid source
+	if disabledReason(t, sh, w, ScheduleCopyID) {
+		t.Fatal("a colonist the group filter hides is still a source")
+	}
+	sh.sel = 99 // absent
 	if !disabledReason(t, sh, w, ScheduleCopyID) {
-		t.Fatal("a hidden colonist: disabled")
+		t.Fatal("an absent colonist: disabled")
 	}
 	sh.sel = 1
 	workPress(t, sh, w, ScheduleCopyID)

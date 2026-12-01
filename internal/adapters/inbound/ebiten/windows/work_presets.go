@@ -99,6 +99,21 @@ func (w Work) pickedPawn() (entity.EntityID, bool) {
 	return 0, false
 }
 
+// hiddenSelected reports a living colonist selected on the map whom the
+// search or group filter hides from the rows.
+func (w Work) hiddenSelected() bool {
+	id, ok := w.sh.Selected()
+	if !ok {
+		return false
+	}
+	for _, p := range w.sh.Pawns() {
+		if p.ID == id && p.Status != "dead" {
+			return true
+		}
+	}
+	return false
+}
+
 // declareToolbar declares the search, the group filter and the preset row.
 func (w Work) declareToolbar() {
 	if !w.live() || !w.Open || (w.Mode != "work" && w.Mode != "") {
@@ -166,6 +181,9 @@ func (w Work) presetRow(r gfx.Rect) {
 	noPawn := ""
 	if !hasPawn {
 		noPawn = w.sh.T("Select a colonist on the map whose priorities to save.")
+		if w.hiddenSelected() {
+			noPawn = w.sh.T("Clear the group filter or select a visible colonist whose priorities to save.")
+		}
 	}
 	noPreset := ""
 	if !has {

@@ -88,12 +88,23 @@ func hasFoldPrefix(s, q string) bool {
 		}
 		a, n := utf8.DecodeRuneInString(s)
 		b, m := utf8.DecodeRuneInString(q)
-		if unicode.ToLower(a) != b {
+		if a != b && !foldEq(a, b) {
 			return false
 		}
 		s, q = s[n:], q[m:]
 	}
 	return true
+}
+
+// foldEq reports whether a and b are in the same Unicode simple-fold class
+// (so a capital sigma matches the final sigma too). It never allocates.
+func foldEq(a, b rune) bool {
+	for f := unicode.SimpleFold(a); f != a; f = unicode.SimpleFold(f) {
+		if f == b {
+			return true
+		}
+	}
+	return false
 }
 
 // lowered is the screen's query, trimmed and lower-cased.

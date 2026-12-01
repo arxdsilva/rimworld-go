@@ -4,6 +4,7 @@
 package windows
 
 import (
+	"strings"
 	"testing"
 
 	"rimworld-go/internal/application/game"
@@ -187,6 +188,9 @@ func TestWorkPresetDisabledReasons(t *testing.T) {
 	w.mgmt.group = 1
 	if !disabledReason(t, sh, w, WorkPresetSaveID) {
 		t.Fatal("a colonist the rows hide disables Save")
+	}
+	if wd, _ := sh.kit.Find(WorkPresetSaveID); !strings.Contains(wd.Reason, "Clear the group filter") {
+		t.Fatalf("a hidden colonist's reason: %q", wd.Reason)
 	}
 	w.workView.preset = 2
 	if disabledReason(t, sh, w, WorkPresetDeleteID) || disabledReason(t, sh, w, WorkPresetRenameID) || disabledReason(t, sh, w, WorkPresetApplyID) {

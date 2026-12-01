@@ -25,6 +25,8 @@ func TestMatchQuery(t *testing.T) {
 		{"é", "Zoé", true},
 		{"zoe", "Zoé", false},
 		{"x", "", false},
+		{"σ", "Νίκος", true},
+		{"ς", "ΝΙΚΟΣ", true},
 	} {
 		if got := matchQuery(c.q, c.label); got != c.want {
 			t.Errorf("matchQuery(%q, %q) = %v, want %v", c.q, c.label, got, c.want)

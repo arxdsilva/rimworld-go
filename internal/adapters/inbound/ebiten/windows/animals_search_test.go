@@ -76,3 +76,19 @@ func TestAnimalsSearch(t *testing.T) {
 		t.Fatalf("a search is never sent: %+v", sh.cmds)
 	}
 }
+
+// An empty list says "no matches" when the search hid animals, and the plain
+// empty text only when there are none.
+func TestAnimalsEmptyMessage(t *testing.T) {
+	t.Parallel()
+	_, w := animalsWindow(false)
+	a := w.Animals()
+	w.mgmt.q[mgmtAnimals].text = "zzzz"
+	if got := a.emptyMsg(); got != "No tame animals match the search." {
+		t.Fatalf("tame: %q", got)
+	}
+	a.Wild = true
+	if got := a.emptyMsg(); got != "No wild animals match the search." {
+		t.Fatalf("wild: %q", got)
+	}
+}

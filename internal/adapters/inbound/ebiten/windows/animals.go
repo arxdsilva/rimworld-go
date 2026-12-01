@@ -193,6 +193,20 @@ func (w Animals) wildShown() []game.WildlifeRow {
 	return out
 }
 
+// emptyMsg is the text of an empty list: no matches when the search hid
+// the raw list's animals, the plain empty text when there are none.
+func (w Animals) emptyMsg() string {
+	switch {
+	case w.Wild && len(w.wildlife()) > 0:
+		return w.sh.T("No wild animals match the search.")
+	case w.Wild:
+		return w.sh.T("No wild animals in sight.")
+	case len(w.tame()) > 0:
+		return w.sh.T("No tame animals match the search.")
+	}
+	return w.sh.T("No tame animals yet.")
+}
+
 // animalSearchRect is the search's place in the header row, or empty when
 // the window is too narrow for it. The Wild list's header is short, so it
 // gets the bare field.
@@ -491,7 +505,7 @@ func (w Animals) drawColony(screen *ebiten.Image, r uikit.Button) {
 		clip(cDoing, 0, 0, animalDoing(w.sh, an))
 	}
 	if len(list) == 0 {
-		uikit.DrawLabel(screen, int(r.X)+52, int(r.Y)+animalsRowTop, w.sh.T("No tame animals yet."))
+		uikit.DrawLabel(screen, int(r.X)+52, int(r.Y)+animalsRowTop, w.emptyMsg())
 	}
 }
 
@@ -609,7 +623,7 @@ func (w Animals) drawWild(screen *ebiten.Image, r uikit.Button) {
 		}
 	}
 	if len(rows) == 0 {
-		uikit.DrawLabel(screen, int(l.X)+wildLabelX, int(l.Y)+6, w.sh.T("No wild animals in sight."))
+		uikit.DrawLabel(screen, int(l.X)+wildLabelX, int(l.Y)+6, w.emptyMsg())
 	}
 }
 
