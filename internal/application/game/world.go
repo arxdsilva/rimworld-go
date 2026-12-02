@@ -164,7 +164,8 @@ func (g *Game) spawnPlant(s plant.Species, x, y, growth int) (entity.EntityID, e
 	p := plant.Plant{Species: s, X: x, Y: y, Growth: growth, Sown: uint64(g.clock.Now())} // FOOD-2: its lifespan
 	g.setPlant(id, p)
 	g.notePlant(id, p) // indexes.go
-	g.plantsChanged()  // jobindex.go
+	activityOf(g).PlantAdded(x, y, uint64(g.clock.Now()))
+	g.plantsChanged() // jobindex.go
 
 	g.plantLightChanged(s) // light.go: a glowing plant moves the light grid
 	return id, nil
@@ -189,6 +190,9 @@ func (g *Game) setPlant(id entity.EntityID, p plant.Plant) {
 
 // dropPlant deletes plant id from the store (the caller keeps plantIDs).
 func (g *Game) dropPlant(id entity.EntityID) {
+	if p := g.plants.Ref(id); p != nil {
+		activityOf(g).PlantRemoved(p.X, p.Y) // 40.1
+	}
 	g.plants.Delete(id)
 	g.plantVer++
 }

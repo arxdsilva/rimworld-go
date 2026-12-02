@@ -4,6 +4,7 @@
 package game
 
 import (
+	"rimworld-go/internal/application/game/activity"
 	"rimworld-go/internal/application/game/pathstage"
 	"rimworld-go/internal/application/game/sense"
 	"slices"
@@ -1793,9 +1794,11 @@ func (g *Game) itemAt(x, y int) entity.EntityID { return g.idx.ground.First(haul
 // putStack stores stack id, telling the ground index when it spawns, is
 // set down, picked up or moved (every write to the item store).
 func (g *Game) putStack(id entity.EntityID, st item.Stack) {
-	if o := g.stacks.Ref(id); o == nil || (o.Carrier == 0) != (st.Carrier == 0) || st.Carrier == 0 && (o.X != st.X || o.Y != st.Y) {
+	o := g.stacks.Ref(id)
+	if o == nil || (o.Carrier == 0) != (st.Carrier == 0) || st.Carrier == 0 && (o.X != st.X || o.Y != st.Y) {
 		g.idx.ground.Moved()
 	}
+	activityOf(g).StackMoved(actStack(o), actStack(&st), uint64(g.clock.Now())) // 40.1: before Set overwrites o
 	g.stacks.Set(id, st)
 }
 
@@ -1803,6 +1806,7 @@ func (g *Game) deleteItem(id entity.EntityID) {
 	g.stackGone(id)             // forbid.go (AL-3): whoever walks to it stops now
 	g.reserve.ReleaseTarget(id) // RES-1: its claimants' jobs find it gone
 	g.idx.ground.Moved()
+	activityOf(g).StackMoved(actStack(g.stacks.Ref(id)), activity.StackAt{}, uint64(g.clock.Now())) // 40.1
 	g.stacks.Delete(id)
 	g.itemIDs = slices.DeleteFunc(g.itemIDs, func(iid entity.EntityID) bool { return iid == id })
 }

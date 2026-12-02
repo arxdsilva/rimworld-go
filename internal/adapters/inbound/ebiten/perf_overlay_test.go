@@ -83,8 +83,8 @@ func TestPerfOverlayStaysInsideItsRect(t *testing.T) {
 					texts++
 				}
 			}
-			if texts != 5 {
-				t.Errorf("%d text runs, want 5", texts)
+			if texts != 6 { // perf.All(): five meter lines plus the 40.1 chunk activity line
+				t.Errorf("%d text runs, want 6", texts)
 			}
 		})
 	}

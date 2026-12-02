@@ -7,6 +7,7 @@ package game
 
 import (
 	"fmt"
+	"rimworld-go/internal/application/game/activity"
 	"rimworld-go/internal/application/game/animalstate"
 	"rimworld-go/internal/application/game/pawngroup"
 
@@ -476,7 +477,8 @@ type mapState struct {
 	// light: the simulation's artificial light grid (light.go), never saved.
 	light lightGrid
 	// idx: derived per-cell lookups (indexes.go), never saved.
-	idx indexes
+	idx      indexes
+	chunkAct activity.Index // 40.1 chunk activity (game/activity), derived, never saved
 	// cellSets and sapperSet: building/terrain cell sets cached per
 	// structVer (defense.go, raid_plans.go), never saved.
 	cellSets  map[[4]uint64]*cellCache

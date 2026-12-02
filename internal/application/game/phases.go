@@ -10,6 +10,7 @@ import (
 	"rimworld-go/internal/application/game/sched"
 	"rimworld-go/internal/application/game/wealth"
 	"rimworld-go/internal/domain/sim/clock"
+	"rimworld-go/internal/domain/world/chunk"
 	"rimworld-go/internal/domain/world/temperature"
 )
 
@@ -57,9 +58,11 @@ func phaseSystems(g *Game) *sched.Schedule {
 	talk := func() bool { return len(g.pawnIDs) > 0 || len(g.maps) > 1 } // the colony's social upkeep: anyone home, or a second map
 	world := func() bool { return g.worldSt != nil }
 	return sched.Must(Phases(), []sched.System{
-		w(PhaseCommands, PhaseCommands, g.phaseCommands), w(PhasePlants, PhasePlants, g.phasePlants), w(PhasePower, PhasePower, g.phasePower),
+		w(PhaseCommands, PhaseCommands, g.phaseCommands),
+		w("activity", PhasePlants, func() { activityOf(g).Census(activityHost{g}, now()) }).At(chunk.CensusEvery, 0).Then(PhasePlants), // game/activity (40.1): each map's chunk census
+		w(PhasePlants, PhasePlants, g.phasePlants), w(PhasePower, PhasePower, g.phasePower),
 		w("heat", PhaseClimate, g.heatRooms).At(temperature.EqualiseInterval, 0).Then("rot"), // game/thermo (TEMP-1): the wiki's 120-tick room equalisation
-		w("rot", PhaseClimate, func() { g.craft.Condition.Rot(climateInterval) }).At(climateInterval, cadence.OffRot).Then("wear"),
+		w("rot", PhaseClimate, func() { activityOf(g).Sync(activityHost{g}, now()); g.craft.Condition.Rot(climateInterval) }).At(climateInterval, cadence.OffRot).Then("wear"),
 		w("wear", PhaseClimate, func() { g.craft.Condition.Weather(now() + cadence.OffWear) }).At(hour, cadence.OffWear).Then(PhaseClimate), // PRD-2, the hour it closes
 		w(PhaseClimate, PhaseClimate, g.phaseClimate).At(climateInterval, 0),
 		w(PhaseMedical, PhaseMedical, g.phaseMedical).At(hour, cadence.OffMedical),

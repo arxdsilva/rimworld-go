@@ -122,4 +122,5 @@ type SimChunks interface {
 	ChunkLayer(cx, cy int) game.ChunkView
 	PlantsIn(x0, y0, x1, y1 int, buf []int32) []int32
 	MinimapLayer(ver uint64) (game.MinimapView, bool)
+	ChunkActivity() game.ChunkActivityView
 }

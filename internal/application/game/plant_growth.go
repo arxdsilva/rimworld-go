@@ -6,6 +6,7 @@ package game
 import (
 	"slices"
 
+	"rimworld-go/internal/application/game/activity"
 	"rimworld-go/internal/application/game/farm"
 	"rimworld-go/internal/application/game/furnish"
 	"rimworld-go/internal/domain/building/construction"
@@ -45,17 +46,21 @@ func (g *Game) growChunks() {
 		g.sunLampTick(now) // plant_light.go: the lamps' hours, short circuits
 	}
 	furnish.NewPots(furnishHost{restBedding{g}}).Tick(now) // game/furnish (A2): pot plants, hourly on their slot
+	act := activityOf(g)
+	act.Sync(activityHost{g}, now) // 40.1: a Sleeping chunk holds no plant, so its pass would call nothing
 	for c := (ph*n + climateInterval - 1) / climateInterval; c < n && c*climateInterval/n == ph; c++ {
 		if lamps == nil {
 			lamps = append(g.sunLamps(now), farm.Lamp{X: -1 << 20}) // the sentinel is never in reach
 		}
 		wild := 0
-		g.chunkPlants(cg, c, func(id entity.EntityID, p plant.Plant) {
-			if !p.Zone {
-				wild++
-			}
-			g.growPlant(id, p, now, gp, lamps, &fp)
-		})
+		if !act.SkipChunk(activity.Plants, c) {
+			g.chunkPlants(cg, c, func(id entity.EntityID, p plant.Plant) {
+				if !p.Zone {
+					wild++
+				}
+				g.growPlant(id, p, now, gp, lamps, &fp)
+			})
+		}
 		if plant.GrowingHour(int(clock.HourOfDay(clock.Tick(now)))) {
 			g.sproutWild(cg, c, wild, now) // plant_light.go: in the growing hours only
 		}

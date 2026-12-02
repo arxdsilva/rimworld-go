@@ -10,13 +10,15 @@ import (
 	"rimworld-go/internal/domain/pawn/health"
 	"rimworld-go/internal/domain/pawn/mood"
 	"rimworld-go/internal/domain/sim/entity"
+	"rimworld-go/internal/domain/world/chunk"
 	"rimworld-go/internal/domain/world/temperature"
 	"rimworld-go/pkg/letterdata"
 	"rimworld-go/pkg/msgfmt"
 )
 
-// climateInterval is how often (ticks) rot and frost are applied.
-const climateInterval = 250
+// climateInterval is how often (ticks) rot and frost are applied: a
+// Background chunk's stride (40.1), one source for the 250-tick window.
+const climateInterval = chunk.BackgroundStride
 
 // maxMessages is how many recent messages the read model keeps.
 const maxMessages = 12

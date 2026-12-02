@@ -2883,12 +2883,12 @@ substantially larger colonies and maps with lower resource usage.
 
 ## 40.1 Sleeping and activity levels
 
--   [ ] **Chunk activity states**
+-   [x] **Chunk activity states** (`chunk.Activity` in `domain/world/chunk/activity.go`; `game/activity` index: Sleeping stride 0, Background 250 with hold 250, Active 1 with hold 250, Critical 1 with hold 120; census every 60 ticks as system "activity" in PhasePlants, per map; `Game.ChunkActivity()` read model; perf overlay `chunks z… · b… · a… · c… · slept …`; PERF-016)
     -   Sleeping.
     -   background.
     -   active.
     -   critical.
--   [ ] **Entity sleeping**
+-   [-] **Entity sleeping** (done: the plant chunk scan, craft rot of loose stacks and `burnFuel` skip Sleeping chunks through `game/activity`; left: idle turret, mortar and battery steps still run every tick (they scan every 20 ticks), and the item and building gates save nothing until §40.2 analytical rot; follow-up: idle turret/mortar/battery sleeping (run finding F3))
     -   Inactive plants/items/buildings do not tick every frame.
 
 ## 40.2 Analytical progression

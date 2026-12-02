@@ -8,6 +8,7 @@ import (
 
 	"rimworld-go/internal/adapters/inbound/ebiten/gfx"
 	"rimworld-go/internal/adapters/inbound/ebiten/ports"
+	"rimworld-go/internal/application/game/activity"
 	"rimworld-go/internal/domain/sim/clock"
 )
 
@@ -24,6 +25,8 @@ type Env struct {
 	Speed   int // the game speed tier
 	Scale   gfx.Scale
 	Probe   *FPSProbe // the dev frame-rate probe (nil: none)
+	// Activity is the chunk activity read model (zero on a menu screen).
+	Activity activity.View
 }
 
 // Host is what the feature needs of the program that no ports role

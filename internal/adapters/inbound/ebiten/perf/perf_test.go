@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"rimworld-go/internal/adapters/inbound/ebiten/gfx"
+	"rimworld-go/internal/application/game/activity"
+	"rimworld-go/internal/domain/world/chunk"
 )
 
 func durs(n int, d time.Duration) []time.Duration {
@@ -103,6 +105,23 @@ func TestMeterRecordsFramesAndFreezes(t *testing.T) {
 	m.SeedCapture()
 	if fmt.Sprint(a) != fmt.Sprint(m.Clock.Lines.All()) || b != fmt.Sprint(m.Clock.Spark) {
 		t.Fatal("a seeded capture is deterministic")
+	}
+}
+
+func TestOverlayShowsChunkActivity(t *testing.T) {
+	t.Parallel()
+	var v activity.View
+	v.Counts = [chunk.NumActivities]int{chunk.ActivitySleeping: 7, chunk.ActivityBackground: 3, chunk.ActivityActive: 2, chunk.ActivityCritical: 1}
+	v.Skipped = [activity.NumSystems]uint64{activity.Plants: 10, activity.Items: 20, activity.Buildings: 5}
+	f := &fakeShell{env: Env{InGame: true, Activity: v}}
+	m := New(f)
+	m.refresh(time.Unix(100, 0).Add(time.Hour))
+	l := m.Clock.Lines
+	if want := "chunks z7 · b3 · a2 · c1 · slept 35"; l.Chunks != want {
+		t.Fatalf("chunks line %q, want %q", l.Chunks, want)
+	}
+	if n := len(l.All()); n != 6 || l.All()[5] != l.Chunks {
+		t.Fatalf("All has %d lines", n)
 	}
 }
 
