@@ -76,13 +76,13 @@ func sleepRig() (*sortedHost, *fakeFoam, *Combat) {
 func stepped(h *sortedHost, c *Combat, now uint64) []entity.EntityID {
 	var out []entity.EntityID
 	t, m := c.Turrets, c.Mortars
-	for _, id := range t.watch.dueAt(t.list(), now) {
-		if t.stirs(id, h.bldgs[id], now) {
+	for _, id := range t.watch.dueAt(t.list(), now, false) {
+		if c.Sleep.turret(id, h.bldgs[id], now) {
 			out = append(out, id)
 		}
 	}
-	for _, id := range m.watch.dueAt(m.list(now), now) {
-		if m.stirs(id, h.bldgs[id], now) {
+	for _, id := range m.watch.dueAt(m.list(now), now, false) {
+		if c.Sleep.mortar(id, h.bldgs[id], now) {
 			out = append(out, id)
 		}
 	}
@@ -258,7 +258,7 @@ func TestSleepingEmplacementsMatchAlwaysOn(t *testing.T) {
 			}
 			sides[i] = side{h, fm, c, rand.New(rand.NewPCG(seed, 7))}
 		}
-		sides[1].c.Turrets.SetAlwaysOn(true)
+		sides[1].c.Sleep.SetAlwaysOn(true)
 		shots, crewed := 0, false
 		for tick := range 2500 {
 			for i := range sides {
@@ -318,7 +318,7 @@ func BenchmarkIdleEmplacements(b *testing.B) {
 				f.defense = append(f.defense, entity.EntityID(100+i))
 			}
 			c := f.combat()
-			c.Turrets.SetAlwaysOn(mode.always)
+			c.Sleep.SetAlwaysOn(mode.always)
 			b.ReportAllocs()
 			for b.Loop() {
 				f.now++

@@ -38,7 +38,8 @@ type Mortars struct {
 	ids     []entity.EntityID          // the mortars, ascending (derived)
 	idsAt   uint64
 	idsOK   bool
-	watch   watch // who is stepped this tick (sleep.go, derived)
+	watch   watch  // who is due a step (sleep.go, derived)
+	sleep   *Sleep // which of them are stepped
 	near    []Seen
 	// sweptAt is the building generation the states were last swept at,
 	// added a state stored since (sweep).
@@ -141,9 +142,9 @@ func spot(b construction.Building) (int, int) {
 
 // phase crews, aims and fires every mortar that is not asleep (sleep.go).
 func (m *Mortars) phase(now uint64) {
-	for _, id := range m.watch.dueAt(m.list(now), now) {
+	for _, id := range m.watch.dueAt(m.list(now), now, m.sleep.always) {
 		b, ok := m.h.Building(id)
-		if !ok || !isMortar(b.Kind) || !m.watch.always && !m.stirs(id, b, now) {
+		if !ok || !isMortar(b.Kind) || !m.sleep.mortar(id, b, now) {
 			continue
 		}
 		st := m.states[id]
@@ -163,7 +164,7 @@ func (m *Mortars) phase(now uint64) {
 // sweep drops the states of mortars that are gone. A state can only lose
 // its building when the buildings change, or be stored without one.
 func (m *Mortars) sweep() {
-	if m.pw != nil && !m.watch.always {
+	if m.pw != nil && !m.sleep.always {
 		gen := m.pw.PowerGen()
 		if !m.added && gen == m.sweptAt {
 			return

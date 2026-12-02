@@ -16,7 +16,7 @@ import (
 // is looked at on its scan tick only, the tick it could pick a target on,
 // and stepped when one is in reach; an idle battery never picks a target, so
 // only an order wakes it. Every step left out would have changed nothing:
-// SetAlwaysOn steps them all, and both games stay the same
+// Sleep.SetAlwaysOn steps them all, and both games stay the same
 // (TestSleepingEmplacementsMatchAlwaysOn).
 
 // watch is which emplacements of one list are due a step. Derived, never
@@ -26,10 +26,9 @@ type watch struct {
 	// slots are the emplacements that look for a target, by the scan tick
 	// they do it on (id % TurretScanEvery); awake the engaged ones. All
 	// ascending.
-	slots  [TurretScanEvery][]entity.EntityID
-	awake  []entity.EntityID
-	due    []entity.EntityID // dueAt's reused result
-	always bool              // step everything (SetAlwaysOn)
+	slots [TurretScanEvery][]entity.EntityID
+	awake []entity.EntityID
+	due   []entity.EntityID // dueAt's reused result
 }
 
 // reset empties the watch for a new list.
@@ -68,9 +67,10 @@ func (w *watch) mark(ids []entity.EntityID, id entity.EntityID, engaged bool) {
 }
 
 // dueAt is the emplacements of ids to look at on tick now, ascending: the
-// engaged ones and those whose scan tick it is. Valid until the next call.
-func (w *watch) dueAt(ids []entity.EntityID, now uint64) []entity.EntityID {
-	if w.always {
+// engaged ones and those whose scan tick it is, or all of them (always).
+// Valid until the next call.
+func (w *watch) dueAt(ids []entity.EntityID, now uint64, always bool) []entity.EntityID {
+	if always {
 		w.due = append(w.due[:0], ids...)
 		return w.due
 	}
@@ -85,32 +85,35 @@ func (w *watch) dueAt(ids []entity.EntityID, now uint64) []entity.EntityID {
 	return w.due
 }
 
-// SetAlwaysOn steps every turret, mortar and battery on every tick (on), or
-// lets the idle ones sleep: the reference a sleeping game must match.
-func (t *Turrets) SetAlwaysOn(on bool) {
-	t.watch.always = on
-	if t.saved.mortars != nil {
-		t.saved.mortars.watch.always = on
-	}
+// Sleep decides which of the due emplacements are stepped.
+type Sleep struct {
+	turrets *Turrets
+	mortars *Mortars
+	always  bool // step everything (SetAlwaysOn)
 }
 
-// engaged: turret id with aim a is stepped every tick: it holds a target,
-// or a foam turret is in mid-spray (a gun's burst waits for its next
-// target).
-func (t *Turrets) engaged(id entity.EntityID, a Aim) bool {
+// SetAlwaysOn steps every turret, mortar and battery on every tick (on), or
+// lets the idle ones sleep: the reference a sleeping game must match.
+func (s *Sleep) SetAlwaysOn(on bool) { s.always = on }
+
+// engaged: turret id with this aim is stepped every tick: it holds a
+// target, or a foam turret is in mid-spray (a gun's burst waits for its
+// next target).
+func (a Aim) engaged(h Ground, id entity.EntityID) bool {
 	if a.Target != 0 || a.Burst == 0 {
 		return a.Target != 0
 	}
-	b, _ := t.h.Building(id)
+	b, _ := h.Building(id)
 	return b.Kind == construction.FoamTurret
 }
 
-// stirs: turret b has something to do on tick now, one it is due on. An idle
-// one does when it can fire and a target (for a foam turret, a fire) is in
-// reach.
-func (t *Turrets) stirs(id entity.EntityID, b construction.Building, now uint64) bool {
+// turret: turret b has something to do on tick now, one it is due on. An
+// idle one does when it can fire and a target (for a foam turret, a fire) is
+// in reach.
+func (s *Sleep) turret(id entity.EntityID, b construction.Building, now uint64) bool {
+	t := s.turrets
 	a := t.aims[id]
-	if t.engaged(id, a) {
+	if s.always || a.engaged(t.h, id) {
 		return true
 	}
 	if now < a.StunnedUntil || t.off(id, b, now) {
@@ -121,8 +124,8 @@ func (t *Turrets) stirs(id entity.EntityID, b construction.Building, now uint64)
 		return t.foam != nil && t.foam.FiresNear(b.X, b.Y, lock)
 	}
 	t.near = t.h.Near(b.X, b.Y, lock, searchOf(b), t.near[:0])
-	for _, s := range t.near {
-		if t.aimsAt(b, s, now) {
+	for _, c := range t.near {
+		if t.aimsAt(b, c, now) {
 			return true
 		}
 	}
@@ -133,18 +136,19 @@ func (t *Turrets) stirs(id entity.EntityID, b construction.Building, now uint64)
 // the player's target or follows one of its own.
 func (st Mortar) engaged() bool { return st.Crew != 0 || st.Forced || st.Target != 0 }
 
-// stirs is Turrets.stirs for mortar or battery b.
-func (m *Mortars) stirs(id entity.EntityID, b construction.Building, now uint64) bool {
+// mortar is turret for mortar or battery b.
+func (s *Sleep) mortar(id entity.EntityID, b construction.Building, now uint64) bool {
+	m := s.mortars
 	st := m.states[id]
-	if st.engaged() {
+	if s.always || st.engaged() {
 		return true
 	}
 	if b.Kind != construction.Mortar {
 		return false
 	}
 	m.look(b, st.Hostile)
-	for _, s := range m.near {
-		if m.prey(b, st.Hostile, s, now) {
+	for _, c := range m.near {
+		if m.prey(b, st.Hostile, c, now) {
 			return true
 		}
 	}

@@ -21,7 +21,7 @@ func TestSleepingEmplacementsSameGame(t *testing.T) {
 	run := func(always bool) (hashes []uint64, fired bool) {
 		g := New(Config{Seed: 21, Width: 60, Height: 60})
 		bareGround(g)
-		g.combat.Turrets.SetAlwaysOn(always)
+		g.combat.Sleep.SetAlwaysOn(always)
 		psFuelled(t, g, 2, 2)
 		psConduits(t, g, 4, 2, 40)
 		buildNow(t, g, construction.SentryTurret, item.Steel, construction.South, 15, 5)
@@ -47,7 +47,7 @@ func TestSleepingEmplacementsSameGame(t *testing.T) {
 					t.Fatal(err)
 				}
 				g = h
-				g.combat.Turrets.SetAlwaysOn(always)
+				g.combat.Sleep.SetAlwaysOn(always)
 			}
 			g.Step(1)
 			fed(g, ada)
@@ -78,7 +78,7 @@ func TestSleepingSiegeMortarsSameGame(t *testing.T) {
 	t.Parallel()
 	run := func(always bool) (hashes []uint64, shells int) {
 		g, _ := def4Game(t, 90, 90, 45, 45)
-		g.combat.Turrets.SetAlwaysOn(always)
+		g.combat.Sleep.SetAlwaysOn(always)
 		g.Siege(3)
 		for range 400 {
 			def4Step(g, 25, 25)
