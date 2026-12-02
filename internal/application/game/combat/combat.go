@@ -55,6 +55,8 @@ type Combat struct {
 	Gear *Gear
 	// AX-5: Poppers (foam.go: the foam poppers watching for fire).
 	Poppers *Poppers
+	// Sleep: the idle turrets, mortars and batteries left out (sleep.go, 40.1).
+	Sleep *Sleep
 }
 
 // New builds the combat cluster on host h with the extra roles r.
@@ -70,6 +72,8 @@ func New(h Host, r Roles) *Combat {
 	c.Traps = &Traps{h: h, blasts: c.Blasts}
 	c.Guard = &Guard{h: h, fl: r.Flight}
 	c.Mortars = &Mortars{h: h, crewAim: r.MortarAim, f: r.Field, pw: r.Power, turrets: c.Turrets, shots: c.Shots}
+	c.Sleep = &Sleep{turrets: c.Turrets, mortars: c.Mortars}
+	c.Turrets.sleep, c.Mortars.sleep = c.Sleep, c.Sleep
 	c.Rearms = &Rearms{h: h, sup: r.Supply, br: r.Breach, turrets: c.Turrets, mortars: c.Mortars}
 	c.Orders = &Orders{h: h, turrets: c.Turrets, mortars: c.Mortars, doors: c.Doors, rearms: c.Rearms}
 	c.Hunting, c.Tiles = &Hunting{h: h, hu: r.Hunts}, &Tiles{f: r.Field}

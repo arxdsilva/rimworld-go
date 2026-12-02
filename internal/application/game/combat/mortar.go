@@ -38,7 +38,13 @@ type Mortars struct {
 	ids     []entity.EntityID          // the mortars, ascending (derived)
 	idsAt   uint64
 	idsOK   bool
+	watch   watch  // who is due a step (sleep.go, derived)
+	sleep   *Sleep // which of them are stepped
 	near    []Seen
+	// sweptAt is the building generation the states were last swept at,
+	// added a state stored since (sweep).
+	sweptAt uint64
+	added   bool
 }
 
 // Mortar numbers. wiki: Mortar (20 shells a barrel); the rest original
@@ -101,6 +107,11 @@ func (m *Mortars) list(now uint64) []entity.EntityID {
 		m.ids = m.f.AppendBuilt(isMortar, m.ids[:0])
 	}
 	m.idsAt, m.idsOK = now, true
+	m.watch.reset()
+	for _, id := range m.ids {
+		b, _ := m.h.Building(id)
+		m.watch.add(id, m.states[id].engaged(), b.Kind == construction.Mortar) // a battery never looks for a target
+	}
 	return m.ids
 }
 
@@ -129,11 +140,11 @@ func spot(b construction.Building) (int, int) {
 	return x, y + 1
 }
 
-// phase crews, aims and fires every mortar.
+// phase crews, aims and fires every mortar that is not asleep (sleep.go).
 func (m *Mortars) phase(now uint64) {
-	for _, id := range m.list(now) {
+	for _, id := range m.watch.dueAt(m.list(now), now, m.sleep.always) {
 		b, ok := m.h.Building(id)
-		if !ok || !isMortar(b.Kind) {
+		if !ok || !isMortar(b.Kind) || !m.sleep.mortar(id, b, now) {
 			continue
 		}
 		st := m.states[id]
@@ -147,6 +158,19 @@ func (m *Mortars) phase(now uint64) {
 			m.set(id, st)
 		}
 	}
+	m.sweep()
+}
+
+// sweep drops the states of mortars that are gone. A state can only lose
+// its building when the buildings change, or be stored without one.
+func (m *Mortars) sweep() {
+	if m.pw != nil && !m.sleep.always {
+		gen := m.pw.PowerGen()
+		if !m.added && gen == m.sweptAt {
+			return
+		}
+		m.sweptAt, m.added = gen, false
+	}
 	for id := range m.states {
 		if _, ok := m.h.Building(id); !ok {
 			delete(m.states, id)
@@ -158,7 +182,11 @@ func (m *Mortars) set(id entity.EntityID, st Mortar) {
 	if m.states == nil {
 		m.states = map[entity.EntityID]Mortar{}
 	}
+	if _, ok := m.states[id]; !ok {
+		m.added = true
+	}
 	m.states[id] = st
+	m.watch.mark(m.ids, id, st.engaged())
 }
 
 // step is one mortar's tick.
@@ -244,19 +272,29 @@ func (m *Mortars) aim(id entity.EntityID, b construction.Building, st *Mortar, n
 	if !scan {
 		return 0, 0, false
 	}
-	who, hostile := Raiders|Animals, st.Hostile
-	if hostile {
-		who = Pawns
-	}
-	m.near = m.h.Near(b.X, b.Y, mortarScanR, who, m.near[:0])
-	s, ok := nearest(m.near, b.X, b.Y, func(s Seen) bool {
-		return inBand(b.X, b.Y, s.X, s.Y) && (hostile && m.colonist(s.ID) || !hostile && m.turrets.Targetable(s.ID, now))
-	})
+	hostile := st.Hostile
+	m.look(b, hostile)
+	s, ok := nearest(m.near, b.X, b.Y, func(s Seen) bool { return m.prey(b, hostile, s, now) })
 	if !ok {
 		return 0, 0, false
 	}
 	st.Target = s.ID
 	return s.X, s.Y, true
+}
+
+// look fills near with the creatures mortar b picks a target from.
+func (m *Mortars) look(b construction.Building, hostile bool) {
+	who := Raiders | Animals
+	if hostile {
+		who = Pawns
+	}
+	m.near = m.h.Near(b.X, b.Y, mortarScanR, who, m.near[:0])
+}
+
+// prey: mortar b may aim at s: in its range band, and a colonist for a
+// raiders' mortar, a hostile for ours.
+func (m *Mortars) prey(b construction.Building, hostile bool, s Seen, now uint64) bool {
+	return inBand(b.X, b.Y, s.X, s.Y) && (hostile && m.colonist(s.ID) || !hostile && m.turrets.Targetable(s.ID, now))
 }
 
 // call finds mortar id a crew: a drafted colonist on its spot, the

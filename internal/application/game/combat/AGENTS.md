@@ -29,6 +29,8 @@ Fighting: line of sight and cover, attack resolution and the attack/hunt job, de
 
 - AX-5 (foam.go): fire foam (`explosion.Foam`: `Blasts.smother` douses every fire a burst reaches and spills `stain.Foam` through role `Foam` (`Foamer`, 4: FiresNear, Burning, Douse, Spill)); `Poppers` (a phaser: an armed foam popper lights its fuse in the trap queue when a fire is within 3.9 tiles, bursts 150 ticks later over 9.9 and is re-laid); the foam and warhead charges in `Traps` (`isIED` is `construction.Kind.IsCharge`, an explicit set); chemfuel turrets in `Turrets` (`LoadOf`, `Charges`, `Spent`, `wantsRearm`, `chemfuel`, `Arm.Cool` saved as `ArmSave.Cool`): the foam turret (`foamStep`: sprays of 41 blobs at the fires it sees, one charge each, 3600-tick wait); the rocket battery is on the mortar's path (battery.go `stepBattery`: manned like a mortar, it fires only at the player's target, a volley of 12 each scattered within 5.75 tiles from a full load, then clears the target and recharges 7200 ticks; `Mortars.pw` checks its power); rearms haul chemfuel for both; mortars load foam shells (`Mortar.Foam`); a smashed popper, foam turret or rocket battery bursts (`Turrets.Blast`); a lying antimatter warhead cooks off.
 
+- 40.1 (sleep.go): `watch` holds which emplacements of a list are due: `awake` (engaged: a target, a foam spray, an order or a crew) and the idle ones by scan tick; a rocket battery looks for nothing, so only an order wakes it. Derived, never saved: rebuilt with the list, then kept by `Turrets.setAim` and `Mortars.set`, the only places that store aims and mortar states after an import (a new writer must go through them). `Sleep.turret` and `Sleep.mortar` leave out an idle step that would do nothing. `Mortars.sweep` drops the states of gone mortars when `PowerGen` moves or a state was added. `Sleep.SetAlwaysOn` steps everything: the reference for `TestSleepingEmplacementsMatchAlwaysOn` and the game's `TestSleepingEmplacementsSameGame`.
+
 ## Depends on
 - `combat/weapon`, `combat/projectile`, `combat/attack`, `combat/armor`, `combat/damage`, `building/construction`, `animal`, `pawn/body`, `pawn/health`, `economy/item`, `ai/job`, `ai/pathing`, `sim/entity`, `pkg/mathx` (`Abs`).
 
@@ -54,7 +56,7 @@ Fighting: line of sight and cover, attack resolution and the attack/hunt job, de
 
 ## Hot paths
 - `Guard.Defend` runs per undrafted colonist per tick: the attacking-animal scan fills a reused `[]Seen` through `Rosters.Near` and checks candidates the way `nearestWhere` does (only one that would beat the best); the raider part reads `Near(…, Raiders)` within reach (EAI-022), one `RaiderOn` per raider found, into a reused buffer; `StepOut` returns at once while no fuse burns.
-- `Sight.Line` runs per tile (turret scans, allies, light, bonds, social): two value host calls per tile (`Rock`, `Object`). `Turrets.Phase` runs per turret per tick, scanning every `TurretScanEvery` ticks.
+- `Sight.Line` runs per tile (turret scans, allies, light, bonds, social): two value host calls per tile (`Rock`, `Object`). `Turrets.Phase` and `Mortars.phase` step only the emplacements that are due (sleep.go): engaged ones every tick, an idle one only on its scan tick (every `TurretScanEvery`) and only with a target in reach.
 - `Shots.Step` runs per shot per tick: one `Near` (radius 0) per cell entered, the shot slice and the Near and armor buffers reused (no allocation once grown).
 - Host calls pass values only (§7); `go build -gcflags=-m=2` shows no caller local escaping through them, and no closure in the package escapes.
 

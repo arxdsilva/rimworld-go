@@ -36,5 +36,5 @@ Per-map chunk activity index (40.1): each 16×16 chunk is Sleeping, Background, 
 - Whole-game tests stay in `internal/application/game`: `activity_*_test.go` (gate, no-flap, save, read model, rebuild, benchmark, and the StateHash equality against always-on).
 
 ## Notes
-- Idle turret, mortar and battery steps still run every tick (they scan every 20 ticks); they are not gated yet (checklist 40.1 "Entity sleeping" `[-]`).
+- Idle turrets, mortars and batteries are not gated here: their reach is wider than a chunk and its neighbours, so `game/combat` keeps its own wake sets (`combat/sleep.go`).
 - Analytical item rot (40.2) would let Background strides exceed 250; the current Background stride is 250.

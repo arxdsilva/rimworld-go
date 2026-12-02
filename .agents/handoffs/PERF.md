@@ -253,3 +253,14 @@ Chunk activity states, sleeping chunks skip upkeep (40.1) · 2026-11-30 · d09e8
 - HUD: none; the overlay line is dev-only, so no player-visible change.
 - Boxes: §40.1 **Chunk activity states** `[x]`; **Entity sleeping** `[-]` (left: idle turret, mortar and battery steps still run every tick; follow-up: idle turret/mortar/battery sleeping (run finding F3)); MASTER_SPEC L296-305 unchanged (prose, no box); GAR-010 unchanged (creature sleeping, still missing); `spec-backlog` issue #20 ticked, not closed here.
 - Open: §40.2 analytical item rot over elapsed spans would let Background strides exceed 250; GAR-010 (movement scans every mover every tick); food index rebuilt every tick (both are listed as follow-ups in the PR for #20).
+
+## PERF-017-sleeping-emplacements
+Idle turrets, mortars and rocket batteries are not stepped (40.1) · 2026-12-02 · #536
+- Changed: an idle turret or mortar is looked at once every `TurretScanEvery` (20) ticks, on the scan tick it could pick a target on, and stepped only when one is in reach. An idle rocket battery is not looked at until it gets an order. Unpowered, held, spent, cooling and stunned turrets do not search. Engaged ones (a target, a foam spray, an order, a crew) are stepped every tick as before.
+- Decisions: the step functions are unchanged and `game/combat/sleep.go` only filters which run, so a skipped step is one that would have done nothing. One creature-index look per 20 ticks stays: an animal can turn hostile inside the range at any tick, and engaging on the same tick as before needs that look. The activity index is not used, because weapon range is wider than its one-chunk halo. Mortar states of gone buildings are swept when the building generation moves, not every tick.
+- Determinism, save: no change. A sleeping and an always-on game (`combat.Sleep.SetAlwaysOn`) have the same StateHash through a raid, a battery order, a siege and a reload; the wake sets are derived and never saved.
+- Numbers (`BenchmarkIdleEmplacements`, fake host, -race, n=6): 60 idle emplacements 23 → 1.3 µs a tick, 0 allocs. Not measured in a whole colony.
+- Limits: `combat.Turrets` is at the 40-method limit; the sleep decisions are their own component (`combat.Sleep`).
+- HUD: none; nothing a player sees changes.
+- Boxes: §40.1 **Entity sleeping** `[x]`; the same line of `spec-backlog` issue #20 is to be ticked on merge.
+- Open: a mortar's look still covers the whole map (`mortarScanR`); the foe index of #564 could shorten it.
