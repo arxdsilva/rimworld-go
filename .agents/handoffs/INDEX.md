@@ -189,6 +189,7 @@ One row per handoff section. Open the ledger at `#<lowercased ID>`. A new task a
 | ENG-011-determinism-replay | Determinism and replay: keyed RNG, command order, replay verify | 2026-11-25 | [ENG.md](ENG.md#eng-011-determinism-replay) |
 | ENG-012-post-409-clean-room | Post-#409 fixes: clean-room names, weakened tests, old-save training decay | 2026-11-26 | [ENG.md](ENG.md#eng-012-post-409-clean-room) |
 | ENG-013-loops-lane-gates | Shorter loops lanes: skip loops' generic arch check, scope the per-phase test gates | 2026-11-27 | [ENG.md](ENG.md#eng-013-loops-lane-gates) |
+| ENG-014-fight-break-cooldown | A social fight's end opens the break retry cooldown (#411) | 2026-12-02 | [ENG.md](ENG.md#eng-014-fight-break-cooldown) |
 | FCT-104-native-special-faction-identity | Hidden faction identity and actual actor origin | 2026-11-25 | [SIM.md](SIM.md#fct-104-native-special-faction-identity) |
 | FEED-001-tame-animal-food | Hungry tame animals reach the food the colony has | 2026-10-30 | [FOOD.md](FOOD.md#feed-001-tame-animal-food) |
 | FISH-tanks | Fish tanks | 2026-11-02 | [FOOD.md](FOOD.md#fish-tanks) |

@@ -113,3 +113,12 @@ Shorter loops lanes: skip loops' generic arch check, scope the per-phase test ga
 - Decisions: user decision 2026-11-27, from lane timings: QA was 45% of lane time, and the full test check ran 7 to 13 times per lane (35 to 150 minutes of test time).
 - Boxes: none.
 - Open: #449 (game package tests are slow under `-race` with coverage).
+
+## ENG-014-fight-break-cooldown
+A social fight's end opens the break retry cooldown (#411) · 2026-12-02 · d34939edf
+- Changed: after a social fight, each living fighter starts no new mood break for `mind.BreakRetryTicks` (one day), as after any other break.
+- Decisions: `EndFight` opens a window only when none is running, so a fight never resets one. It calls `hold`, not `end`, because a fight is no mood break and gives no catharsis. The dead keep no window.
+- Decisions: the dementia wander #411 also names needed no fix. Only its start writes `g.breaks` directly; its end goes through `Mind.Tick`. Both endings are now rows of `TestBreakRetryCooldownDoesNotFlap`, and `mental_retry_test.go` runs them through `Game.Step`.
+- Decisions: no save change (the window lives in `Mind.Track`). No HUD in this change: showing the cooldown is #412.
+- Boxes: none, because §10.1 Mental breaks is already ticked and this fixes behaviour behind it.
+- Open: #412 (no HUD row for the cooldown).
