@@ -1964,22 +1964,22 @@ manageable beyond vanilla-scale colonies.
 
 ## 40.1 Pawn groups
 
--   [ ] **Create group**
--   [ ] **Rename**
--   [ ] **Assign/remove pawns**
+-   [x] **Create group** (2026-11-30: Assign toolbar New; `windows/assign_groups.go`; `TestAssignGroupCommands`)
+-   [x] **Rename** (2026-11-30: Assign Rename; `TestAssignGroupCommands`)
+-   [x] **Assign/remove pawns** (2026-11-30: Assign Set members; `TestAssignGroupCommands`)
 -   [ ] **Group color/icon**
 -   [ ] **Collapse colonist bar by group**
--   [ ] **Select whole group**
+-   [x] **Select whole group** (2026-11-30: Assign Select members; `TestAssignSelectMembers`)
 
 ## 40.2 Group policies
 
--   [ ] **Work preset**
--   [ ] **Schedule**
--   [ ] **Allowed area**
--   [ ] **Food**
--   [ ] **Apparel**
+-   [x] **Work preset** (2026-11-30: `windows/work_presets.go`; `TestWorkPresetCommands`, `TestPawnGroupCommandsApply`)
+-   [x] **Schedule** (2026-11-30: Copy to group; `TestScheduleCopyToGroup`, `TestPawnGroupCommandsApply`)
+-   [x] **Allowed area** (2026-11-30: bulk Area; `TestAssignBulkPolicy`, `TestPawnGroupCommandsApply`)
+-   [x] **Food** (2026-11-30: bulk Food; `TestAssignBulkPolicy`, `TestPawnGroupCommandsApply`)
+-   [x] **Apparel** (2026-11-30: bulk Outfit; `TestAssignBulkPolicy`, `TestPawnGroupCommandsApply`)
 -   [ ] **Drug**
--   [ ] **Medical**
+-   [x] **Medical** (2026-11-30: bulk Medical; `TestAssignBulkPolicy`, `TestPawnGroupCommandsApply`)
 -   [ ] **Individual override visualization**
 
 ## 40.3 Search everywhere
@@ -2182,7 +2182,7 @@ Complete:
 -   [ ] Content diagnostics.
 -   [ ] Developer mode.
 -   [ ] Profiling UI.
--   [ ] Large-colony management.
+-   [-] Large-colony management. (groups, presets, bulk policy and search are done; left: group color/icon, colonist bar by group, drug policy bulk, the strategic overview)
 
 **Player/developer outcome:** `rimworld-go` becomes a scalable moddable
 simulation platform rather than only a feature-complete game.

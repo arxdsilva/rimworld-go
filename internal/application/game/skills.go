@@ -5,6 +5,7 @@ package game
 
 import (
 	"maps"
+	"rimworld-go/internal/application/game/pawngroup"
 	"rimworld-go/internal/application/game/saveutil"
 	"slices"
 
@@ -67,6 +68,7 @@ type skillState struct {
 	stun      map[entity.EntityID]uint64       // the tick a stun ends (the card; transient, never hashed)
 	petNames  map[entity.EntityID]string       // a renamed animal's rolled name (saved, nil until a rename)
 	bar       roster.BarOrder                  // the colonist bar's order (saved, CTL-011): only views read it
+	groups    pawngroup.Book                   // pawn groups and work presets (saved, #22)
 	content   Content                          // the run's books (Config.Content, PLG-024; never saved)
 }
 
@@ -350,6 +352,25 @@ func (g *Game) incapableOf(id entity.EntityID) backstory.Bits {
 
 // incapableWork is the work types id can never do.
 func (g *Game) incapableWork(id entity.EntityID) work.Mask { return g.incapableOf(id).WorkMask() }
+
+// groupHost is the pawn groups' view of g (#22), colony-wide so no map's
+// pass sees it differently. A member is a living colonist of the colony at
+// home, on another map or with a caravan (adaptationMember: not a prisoner,
+// guest, raider, kidnapped or escaped); gone is never the colony's again:
+// forgotten (a closed map), dead, escaped for good, no colonist at all (an
+// animal) or another faction's (a raider, guest or their prisoner). A
+// kidnapped or imprisoned colonist is neither: kept, but not applied to.
+func groupHost(g *Game) pawngroup.Host {
+	gone := func(id entity.EntityID) bool {
+		v, ok := g.vital.Get(id)
+		p := g.personOf(id)
+		return !ok || v.Status == health.Dead || !g.isPawn(id) || p != nil && (p.Where == whereEscaped || p.Faction != 0)
+	}
+	member := func(id entity.EntityID) bool { return adaptationMember(g, id) }
+	incapable := func(id entity.EntityID, t work.Type) bool { return g.incapableWork(id).Enabled(t) }
+	here := func(id entity.EntityID) bool { return g.onMap(id) && g.alive(id) } // what cmdAssignArea takes (areas.go): not downed
+	return pawngroup.Host{Member: member, Gone: gone, Here: here, Priorities: g.prioOf, Schedule: g.scheduleOf, Incapable: incapable}
+}
 
 // canViolence reports whether id may attack at all.
 func (g *Game) canViolence(id entity.EntityID) bool {

@@ -39,7 +39,15 @@ type Env struct {
 	// SourceOf is who added or changed a definition (game.Content.SourceOf;
 	// nil: nobody, PLG-072).
 	SourceOf func(class, key string) game.Source
+	// Picks is the map's selected pawns (#22); the root always sets it.
+	Picks PawnPicks
 }
+
+// PawnPicks is the map's selected pawns as the windows see them
+// (consumer-owned; the root composes the selection). PawnIDs is the
+// selected pawns in selection order (a group's pawns or the lone selected
+// pawn), empty when no pawn is selected, off the colony included.
+type PawnPicks interface{ PawnIDs() []entity.EntityID }
 
 // Faction is one row of the colony's Factions table as the window's
 // detail shows it: the shell builds the rows (the table is the New Colony
@@ -166,11 +174,13 @@ type Set struct {
 	research *researchState // the Research tab's tree, selection and caches (research_tree.go, RSCH-2)
 
 	quests *questsState // the Quests window's tab and pick (quests.go, QST-3)
+
+	mgmt *mgmtState // search, group filter and group/preset toolbar of the management screens (mgmt.go, #22)
 }
 
 // New builds the feature over its shell.
 func New(sh Shell) *Set {
-	return &Set{sh: sh, storage: &storageState{}, food: &foodState{}, outfit: &outfitState{}, quests: &questsState{}}
+	return &Set{sh: sh, storage: &storageState{}, food: &foodState{}, outfit: &outfitState{}, quests: &questsState{}, mgmt: &mgmtState{}}
 }
 
 // The windows, each a view over the set.

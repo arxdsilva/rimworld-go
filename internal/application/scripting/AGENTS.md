@@ -6,6 +6,7 @@ The port plugins' scripts run behind (PLG-060): the simulation owner calls a `Ho
 ## Owns
 - `scripting.go`: `Host`, `Event`, `Result`, the budgets (`MaxSteps`, `MaxCommands`, `MaxText`) and `PawnEvery`.
 - `ext.go`: the extension-point contract: `EventKind` (quadrum, year, research_done, recipe_done, map_generated), `Craft`, `MapGen`, `CommandView`, `Panel`, `Queries` (the read-only readers), and `MaxQueryRows`, `MaxPanelLines`, `MaxActions`, `OrderEvery`.
+- `veto_kind.go`: `VetoKind`, the kind name `validate_command` sees for each player command it is asked about (`application/game` scripts.go calls it).
 
 ## Must not depend on
 `application/game` (the game calls in; `scripting/gameread` is the one sub-package that reads the game), any runtime library.

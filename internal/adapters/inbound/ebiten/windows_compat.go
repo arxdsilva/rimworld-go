@@ -53,7 +53,7 @@ func newWindows(a *App) *windows.Set {
 
 func (h windowsHost) Env() windows.Env {
 	a := h.a
-	e := windows.Env{Items: a.cfg.Content.Items, SourceOf: a.cfg.Content.SourceOf}
+	e := windows.Env{Items: a.cfg.Content.Items, SourceOf: a.cfg.Content.SourceOf, Picks: a.sel}
 	if r := a.renderer; r != nil {
 		e.Game = r.game
 	}

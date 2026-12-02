@@ -489,6 +489,22 @@ const (
 	ScriptPlace
 	// ScriptAction runs a plugin panel's action: Name is "plugin\naction".
 	ScriptAction
+	// Pawn groups and work presets (#22), appended so no existing kind's
+	// number moves. Local player commands on the colony.
+	// EditPawnGroup edits group Index by Mode: GroupCreate (Name is
+	// GroupPayload(name, ids); Index ignored), GroupRename (Name),
+	// GroupDelete, GroupSetMembers (Name is PackIDs(ids)).
+	EditPawnGroup
+	// EditWorkPreset edits preset Index by Mode: PresetSave (colonist Pawn's
+	// work priorities, named Name; Index 0 saves a new preset),
+	// PresetRename (Name), PresetDelete.
+	EditWorkPreset
+	// ApplyToPawns applies Mode to the members of group Index or, when Index
+	// is 0, to the ids PackIDs packed in Name: ApplyWorkPreset (preset
+	// Count), ApplySchedule (colonist Pawn's schedule), ApplyArea (area ref
+	// Count, read as AssignArea's Index), ApplyOutfit (apparel policy Count),
+	// ApplyFood (food policy Count), ApplyMedical (care level Count).
+	ApplyToPawns
 )
 
 const (
@@ -535,6 +551,31 @@ const (
 	FoodPolicyCreate
 	FoodPolicyRename
 	FoodPolicyDelete
+)
+
+// EditPawnGroup modes (Command.Mode), #22.
+const (
+	GroupCreate     uint8 = iota // a group named and holding Name (GroupPayload)
+	GroupRename                  // name it Name
+	GroupDelete                  // remove it
+	GroupSetMembers              // its members are Name (PackIDs), in order
+)
+
+// EditWorkPreset modes (Command.Mode), #22.
+const (
+	PresetSave   uint8 = iota // save colonist Pawn's priorities as Name (Index 0: a new preset)
+	PresetRename              // name it Name
+	PresetDelete              // remove it
+)
+
+// ApplyToPawns modes (Command.Mode), #22: what Count names.
+const (
+	ApplyWorkPreset uint8 = iota // work preset Count
+	ApplySchedule                // colonist Pawn's schedule (Count unused)
+	ApplyArea                    // area ref Count (AssignArea's Index)
+	ApplyOutfit                  // apparel policy Count
+	ApplyFood                    // food policy Count
+	ApplyMedical                 // care level Count
 )
 
 // Area references for AssignArea's Index (PLAY-015): any other value is an

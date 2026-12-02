@@ -32,31 +32,6 @@ func (g *Game) tiesOf(id entity.EntityID) []entity.EntityID {
 	return out
 }
 
-// griefKind is the relation of dead to c with the strongest grief.
-func griefKind(ks []social.Kind) (social.Kind, bool) {
-	best, ok := social.NoKind, false
-	bestMood := 0
-	for _, k := range ks {
-		if d, has := social.GriefFor(k, false, false, false); has && (!ok || d.Mood < bestMood) {
-			best, bestMood, ok = k, d.Mood, true
-		}
-	}
-	return best, ok
-}
-
-// killerKind is the relation of dead to c with the heaviest killer
-// opinion.
-func killerKind(ks []social.Kind) (social.Kind, bool) {
-	best, ok := social.NoKind, false
-	var bestV int32
-	for _, k := range ks {
-		if v := social.KillerOpinion(k); v != 0 && (!ok || v < bestV) {
-			best, bestV, ok = k, v, true
-		}
-	}
-	return best, ok
-}
-
 // canGrieve reports c has a mood to grieve with: alive and with the colony
 // (at home, in a caravan) or held prisoner.
 func (g *Game) canGrieve(c entity.EntityID) bool {
@@ -88,7 +63,7 @@ func (g *Game) grieve(id, killer entity.EntityID, lost bool, now uint64) {
 			continue
 		}
 		ks := g.kinOf(c, id)
-		k, _ := griefKind(ks)
+		k, _ := social.StrongestGrief(ks)
 		if g.canGrieve(c) {
 			cb, _ := g.personBio(c)
 			if !social.ExemptFromGrief(cb.Traits) {
@@ -99,7 +74,7 @@ func (g *Game) grieve(id, killer entity.EntityID, lost bool, now uint64) {
 			}
 		}
 		if killerTie && c != killer {
-			if kk, ok := killerKind(ks); ok {
+			if kk, ok := social.HeaviestKiller(ks); ok {
 				if mk, ok := social.KillerMemory(kk); ok {
 					g.ensurePerson(killer)
 					g.addOpinionMemory(c, killer, mk, now)

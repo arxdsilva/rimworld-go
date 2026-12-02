@@ -2398,7 +2398,7 @@ required before a polished external build.
 -   [ ] Entity Inspector
 -   [ ] Debug Overlays
 -   [ ] Profiler
--   [ ] Large-Colony Management
+-   [-] Large-Colony Management (groups, presets, bulk and search are done; left: the strategic overview, group icon/color and hierarchy)
 -   [ ] Global Search/Command Palette
 
 ------------------------------------------------------------------------

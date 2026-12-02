@@ -29,7 +29,7 @@ func TestWorkCellsMatchCellRect(t *testing.T) {
 		t.Fatalf("%d cells, want %d", len(cells), len(WorkColumns)+1)
 	}
 	name := cells[0]
-	if want := (gfx.Rect{X: 100 + hudlayout.WorkPadL, Y: 50 + 97 + 60, W: 232, H: hudlayout.WorkBox}); name.Col != "name" || name.R != want {
+	if want := (gfx.Rect{X: 100 + hudlayout.WorkPadL, Y: 50 + workTop + 60, W: 232, H: hudlayout.WorkBox}); name.Col != "name" || name.R != want {
 		t.Errorf("name cell = %+v, want %+v", name, want)
 	}
 	for _, c := range cells[1:] {
@@ -78,8 +78,8 @@ func TestWorkNameCellKeepsWholePixelRow(t *testing.T) {
 	t.Parallel()
 	var buf [workMaxCells]uikit.TableCell
 	name := workCells(buf[:0], uikit.Button{X: 10, Y: 50.75, W: 900, H: 400}, 1)[0]
-	if name.R.Y != 177 { // 50 + 97 + 30
-		t.Fatalf("name Y = %v, want 177", name.R.Y)
+	if name.R.Y != 50+workTop+30 { // 50 + the first row + 30
+		t.Fatalf("name Y = %v, want %v", name.R.Y, 50+workTop+30)
 	}
 }
 

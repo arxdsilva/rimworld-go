@@ -1610,6 +1610,23 @@ saveState.Outfits.Policies[].Special.NoStranger bool
 saveState.Outfits.Policies[].Special.NoTainted bool
 saveState.Outfits.Policies[].Special.QualityMax uint8
 saveState.Outfits.Policies[].Special.QualityMin uint8
+saveState.PawnGroups rimworld-go/internal/application/game/pawngroup.Save
+saveState.PawnGroups.Groups []rimworld-go/internal/application/game/pawngroup.GroupSave
+saveState.PawnGroups.Groups[] rimworld-go/internal/application/game/pawngroup.GroupSave
+saveState.PawnGroups.Groups[].ID uint32
+saveState.PawnGroups.Groups[].Members []rimworld-go/internal/domain/sim/entity.EntityID
+saveState.PawnGroups.Groups[].Members[] rimworld-go/internal/domain/sim/entity.EntityID = uint64
+saveState.PawnGroups.Groups[].Name string
+saveState.PawnGroups.NextGroup uint32
+saveState.PawnGroups.NextPreset uint32
+saveState.PawnGroups.Presets []rimworld-go/internal/application/game/pawngroup.PresetSave
+saveState.PawnGroups.Presets[] rimworld-go/internal/application/game/pawngroup.PresetSave
+saveState.PawnGroups.Presets[].ID uint32
+saveState.PawnGroups.Presets[].Name string
+saveState.PawnGroups.Presets[].Priorities []rimworld-go/internal/application/game/pawngroup.PresetEntry
+saveState.PawnGroups.Presets[].Priorities[] rimworld-go/internal/application/game/pawngroup.PresetEntry
+saveState.PawnGroups.Presets[].Priorities[].Priority uint8
+saveState.PawnGroups.Presets[].Priorities[].Work string
 saveState.PawnIDs []rimworld-go/internal/domain/sim/entity.EntityID
 saveState.PawnIDs[] rimworld-go/internal/domain/sim/entity.EntityID = uint64
 saveState.PenAnimals []rimworld-go/internal/application/game.penAnimalSave
