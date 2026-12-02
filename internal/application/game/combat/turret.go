@@ -221,6 +221,7 @@ type Turrets struct {
 	ids   []entity.EntityID
 	idsOK bool
 	idsAt uint64
+	watch watch  // who is stepped this tick (sleep.go, derived)
 	near  []Seen // target candidates, reused
 	// arms are the barrels and hold-fire orders (DEF-3), st the strikes
 	// (their shots fly as projectiles, CBT-3), blasts a destroyed
@@ -280,6 +281,10 @@ func (t *Turrets) list() []entity.EntityID {
 			delete(t.arms, id)
 		}
 	}
+	t.watch.reset()
+	for _, id := range t.ids {
+		t.watch.add(id, t.engaged(id, t.aims[id]), true)
+	}
 	return t.ids
 }
 
@@ -288,12 +293,10 @@ func (t *Turrets) list() []entity.EntityID {
 // fuses, doors, mortars, rearm hauls; DEF-3).
 func (t *Turrets) Phase(now uint64) {
 	if t.pw.Wired() || t.pw.Armed() { // MAP-13: a settlement's turret runs without a device on the map
-		for _, id := range t.list() {
-			b, ok := t.h.Building(id)
-			if !ok {
-				continue
+		for _, id := range t.watch.dueAt(t.list(), now) {
+			if b, ok := t.h.Building(id); ok && (t.watch.always || t.stirs(id, b, now)) {
+				t.step(id, b, now)
 			}
-			t.step(id, b, now)
 		}
 	} else if len(t.aims) > 0 { // no power device on the map: no turret can be on
 		t.list() // drops the aims of turrets that are gone
@@ -306,14 +309,21 @@ func (t *Turrets) Phase(now uint64) {
 	}
 }
 
-// step is one turret's tick.
+// off: turret b can neither look nor fire now: no power, held, spent or
+// cooling down.
+func (t *Turrets) off(id entity.EntityID, b construction.Building, now uint64) bool {
+	return !b.Hostile && !t.pw.Powered(id) || t.arms[id].Hold || t.Spent(id, b.Kind) || now < t.arms[id].Cool
+}
+
+// step is one turret's tick. Phase leaves out the ticks it would do nothing
+// on (stirs, sleep.go).
 func (t *Turrets) step(id entity.EntityID, b construction.Building, now uint64) {
 	k, x, y := b.Kind, b.X, b.Y
 	a, had := t.aims[id]
 	if now < a.StunnedUntil { // EMP: dark until it recovers
 		return
 	}
-	if !b.Hostile && !t.pw.Powered(id) || t.arms[id].Hold || t.Spent(id, k) || now < t.arms[id].Cool {
+	if t.off(id, b, now) {
 		if had && a.Target != 0 { // no power, held or spent: it lets go and stays quiet
 			a.Target, a.ReadyAt, a.Burst = 0, 0, 0
 			t.setAim(id, a)
@@ -433,6 +443,7 @@ func (t *Turrets) setAim(id entity.EntityID, a Aim) {
 		t.aims = map[entity.EntityID]Aim{}
 	}
 	t.aims[id] = a
+	t.watch.mark(t.ids, id, t.engaged(id, a))
 }
 
 // holds reports whether turret b keeps its target, with the target's

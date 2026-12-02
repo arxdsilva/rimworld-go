@@ -2888,7 +2888,7 @@ substantially larger colonies and maps with lower resource usage.
     -   background.
     -   active.
     -   critical.
--   [-] **Entity sleeping** (done: the plant chunk scan, craft rot of loose stacks and `burnFuel` skip Sleeping chunks through `game/activity`; left: idle turret, mortar and battery steps still run every tick (they scan every 20 ticks), and the item and building gates save nothing until §40.2 analytical rot; follow-up: idle turret/mortar/battery sleeping (run finding F3))
+-   [x] **Entity sleeping** (the plant chunk scan, craft rot of loose stacks and `burnFuel` skip Sleeping chunks through `game/activity`; idle turrets, mortars and rocket batteries are not stepped until a target is in reach on their scan tick, or an order or crew comes: `game/combat/sleep.go`, PERF-017, #536; the item and building chunk gates save time only once §40.2 analytical rot lands)
     -   Inactive plants/items/buildings do not tick every frame.
 
 ## 40.2 Analytical progression
