@@ -48,6 +48,11 @@ func New() *Registry {
 	}
 }
 
+// SetProbe installs p to count visits to the active animals (the view
+// store every lookup and walk goes through); nil removes it. Tests only,
+// between ticks (component.Probe).
+func (r *Registry) SetProbe(p *component.Probe) { r.views.SetProbe(p) }
+
 func (r *Registry) Has(id entity.EntityID) bool { return r.views.Has(id) }
 func (r *Registry) Len() int                    { return r.views.Len() }
 

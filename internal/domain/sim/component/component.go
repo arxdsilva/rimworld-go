@@ -34,7 +34,10 @@ type Store[T any] struct {
 	pages         []*page
 	far           map[entity.EntityID]int
 	ver           uint64 // transient Set/Delete sequence, never persisted
-
+	// probe is a test-installed visit counter (probe.go): transient, never
+	// saved, never read by the simulation; nil in production; set only
+	// between ticks (SetProbe).
+	probe *Probe
 }
 
 // NewStore returns an empty Store.
@@ -42,17 +45,36 @@ func NewStore[T any]() *Store[T] {
 	return &Store[T]{}
 }
 
-// index is id's dense position.
+// index is id's dense position for a lookup (Get, Has, Ref), counted by
+// the probe. The count lives here, not in Get/Has/Ref: index is already an
+// out-of-line call (over the inline budget), so the check leaves the
+// inlining of Get, Has and Ref unchanged; in Has it would cost Has its own.
 func (s *Store[T]) index(id entity.EntityID) (int, bool) {
+	if s.probe != nil {
+		s.probe.add(1)
+	}
 	if p := uint64(id >> pageShift); p < uint64(len(s.pages)) {
-		if pg := s.pages[p]; pg != nil {
-			if v := pg.idx[id&(pageSize-1)]; v != 0 {
-				return int(v - 1), true
-			}
-		}
-		return 0, false
+		return s.paged(p, id)
 	}
 	return s.farIndex(id)
+}
+
+// slot is id's dense position for a write (Set, Delete): never counted.
+func (s *Store[T]) slot(id entity.EntityID) (int, bool) {
+	if p := uint64(id >> pageShift); p < uint64(len(s.pages)) {
+		return s.paged(p, id)
+	}
+	return s.farIndex(id)
+}
+
+// paged is id's dense position in page p (p < len(s.pages)).
+func (s *Store[T]) paged(p uint64, id entity.EntityID) (int, bool) {
+	if pg := s.pages[p]; pg != nil {
+		if v := pg.idx[id&(pageSize-1)]; v != 0 {
+			return int(v - 1), true
+		}
+	}
+	return 0, false
 }
 
 func (s *Store[T]) farIndex(id entity.EntityID) (int, bool) {
@@ -110,7 +132,7 @@ func (s *Store[T]) dropIndex(id entity.EntityID) {
 // Set assigns v to id, overwriting any existing value.
 func (s *Store[T]) Set(id entity.EntityID, v T) {
 	s.ver++
-	if idx, ok := s.index(id); ok {
+	if idx, ok := s.slot(id); ok {
 		s.denseValues[idx] = v
 		return
 	}
@@ -148,7 +170,7 @@ func (s *Store[T]) Ref(id entity.EntityID) *T {
 
 // Delete removes id from the store via swap-remove, preserving density.
 func (s *Store[T]) Delete(id entity.EntityID) {
-	idx, ok := s.index(id)
+	idx, ok := s.slot(id)
 	if !ok {
 		return
 	}
@@ -181,18 +203,33 @@ func (s *Store[T]) Ver() uint64 { return s.ver }
 // insertion order with a pointer to each (no copy) until one does. fn
 // must not mutate the store or write through the pointer.
 func (s *Store[T]) AnyRef(fn func(entity.EntityID, *T) bool) bool {
-	for i, id := range s.denseEntities {
-		if fn(id, &s.denseValues[i]) {
-			return true
-		}
+	// One exit and one counter: i ends at the entries examined, the
+	// accepted one included. The shape is deliberate: it keeps AnyRef
+	// inside the inline budget (cost 78 of 80), as it was before the probe.
+	ok, i := false, 0
+	for ; !ok && i < len(s.denseEntities); i++ {
+		ok = fn(s.denseEntities[i], &s.denseValues[i])
 	}
-	return false
+	s.visited(uint64(i)) // 0 <= i <= Len
+	return ok
 }
 
 // All calls fn for every stored (id, value) pair in insertion order.
 // Do not mutate the store from within fn.
 func (s *Store[T]) All(fn func(entity.EntityID, T)) {
+	s.visited(uint64(len(s.denseEntities)))
 	for i, id := range s.denseEntities {
 		fn(id, s.denseValues[i])
+	}
+}
+
+// SetProbe installs p to count this store's visits (nil removes it). Call
+// it only between ticks, never during Step; production code never does.
+func (s *Store[T]) SetProbe(p *Probe) { s.probe = p }
+
+// visited counts n entries walked by All or AnyRef.
+func (s *Store[T]) visited(n uint64) {
+	if s.probe != nil {
+		s.probe.add(n)
 	}
 }
