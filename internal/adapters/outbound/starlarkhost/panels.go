@@ -78,6 +78,7 @@ func (h *Host) Act(ev scripting.Event, w scripting.World, p scripting.PawnReader
 			res.Disabled = append(res.Disabled, h.disable(m, err))
 			continue
 		}
+		c.commit()
 		res.Commands = append(res.Commands, c.cmds...)
 	}
 	return res

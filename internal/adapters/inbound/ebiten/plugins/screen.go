@@ -153,7 +153,11 @@ func (s *Screen) declareList(sw, sh int) {
 	if v.Stats != nil {
 		stats = v.Stats() // once per frame (PLG-063)
 	}
-	s.declareDetail(v, v.Rows[s.sel], detail, on, stats)
+	var states []StateStat
+	if v.States != nil {
+		states = v.States() // once per frame (38.4)
+	}
+	s.declareDetail(v, v.Rows[s.sel], detail, on, stats, states)
 }
 
 // declareChecks declares the checkbox of every list row fully in view,
@@ -265,7 +269,7 @@ func (s *Screen) listOr(list []string) string {
 
 // detailLines are the selected plugin's facts: what it is, what it needs,
 // where it loads and why (§46), and its problems.
-func (s *Screen) detailLines(v View, r Row, on map[string]bool, stats []ModStat) []line {
+func (s *Screen) detailLines(v View, r Row, on map[string]bool, stats []ModStat, states []StateStat) []line {
 	dim := gfx.WithColor(gfx.Body, uikit.TextDim)
 	out := []line{{text: r.Name, st: gfx.WithColor(gfx.Large, uikit.Heading)}}
 	out = append(out, line{text: s.sh.Tf("%s · version %s · by %s", r.ID, r.Version, s.listOr(r.Authors)), st: dim})
@@ -294,6 +298,11 @@ func (s *Screen) detailLines(v View, r Row, on map[string]bool, stats []ModStat)
 		for _, m := range stats {
 			if m.Plugin == r.ID {
 				out = append(out, s.statLine(m, dim))
+			}
+		}
+		for _, m := range states {
+			if m.Plugin == r.ID {
+				out = append(out, s.stateLine(m))
 			}
 		}
 	}
@@ -341,6 +350,15 @@ func (s *Screen) statLine(m ModStat, dim gfx.TextStyle) line {
 	return line{text: text, st: st}
 }
 
+// stateLine is one file's saved state (38.4): its state version and the
+// bytes of the last save or load, or that nothing was saved yet.
+func (s *Screen) stateLine(m StateStat) line {
+	if !m.Saved {
+		return line{text: s.sh.Tf("Saved state %s: version %d, not saved yet", m.File, m.Version), st: gfx.Body}
+	}
+	return line{text: s.sh.Tf("Saved state %s: version %d, %d bytes", m.File, m.Version, m.Bytes), st: gfx.Body}
+}
+
 // groupDigits is n with a comma between thousands.
 func groupDigits(n uint64) string {
 	d := strconv.FormatUint(n, 10)
@@ -371,11 +389,11 @@ func problemLine(sh Shell, p Problem) line {
 
 // declareDetail paints the selected plugin's detail, wrapped, cut at the
 // panel's foot.
-func (s *Screen) declareDetail(v View, r Row, box gfx.Rect, on map[string]bool, stats []ModStat) {
+func (s *Screen) declareDetail(v View, r Row, box gfx.Rect, on map[string]bool, stats []ModStat, states []StateStat) {
 	if r.Name == "" {
 		r.Name = r.ID
 	}
-	lines := s.detailLines(v, r, on, stats)
+	lines := s.detailLines(v, r, on, stats, states)
 	k := s.sh.Kit()
 	k.Panel(box)
 	paintLines(k, box, lines)

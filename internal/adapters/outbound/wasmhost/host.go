@@ -42,7 +42,8 @@ type module struct {
 	hooks        [hookSlots]api.Function // by scripting.Hook; nil when not exported
 	buf, bufSize uint32                  // the event buffer inside mem
 	save, load   api.Function            // nil when the module has no state
-	version      uint32                  // state_version(), read at load
+	migrate      api.Function            // nil when not exported (optional, needs save and load)
+	version      uint32                  // state_version(), read at load; ordered as uint32, higher is newer
 	off          bool
 	calls, spent uint64 // for Stats
 }

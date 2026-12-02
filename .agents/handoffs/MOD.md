@@ -250,3 +250,13 @@ Thoughts: core patch only; plugin-added thoughts refused · 2026-11-26 · this P
 - Limits: `application/game` non-test lines 52650 → 52649; `solid_budget.txt` unchanged. Mood benchmarks (`-race`, interleaved base and head, benchstat): no sub-benchmark slower at p<0.05; 0 allocs/op everywhere; noise about ±20%.
 - Boxes: feature checklist **Definition classes** `[-]` (thought: core patch only, F1 open); MODDING gap row PLG-026 `[-]` (thought class added, F1 open). Ticket arxdsilva/rimworld-go#17 stays open: more classes remain.
 - Open: finding F1 (backlog supervisor files the issue): a trigger channel for plugin thoughts and a save encoding by namespaced key for plugin thought kinds. Finding F2 (backlog supervisor files the issue): arch guard walks `git ls-files`.
+
+## PLG-051-plugin-save-state
+Plugin save state, migration and replay content hash · 2026-11-30 · this PR
+- Changed: Starlark plugins get `STATE_VERSION`, `ctx.state` and `set_state`, saved in the save's `ModState` beside Wasm blobs. A `migrate` hook (Starlark, or the optional Wasm `migrate` export) upgrades an older blob on load; a failed migrate starts that plugin fresh and warns. Replay files are version 2 and record the content hash; a mismatch exits 1, and version 1 files still verify.
+- Decisions: state commits only on a successful hook; migrate runs on a copy and live state changes only after the live load succeeds. The Starlark codec (`starstate`) is canonical (dict order free) and bounded by MaxPayload and MaxDepth, so a blob fits `modstate.MaxData`. No threshold behaviour, so no no-flap test is needed.
+- Limits: Solid and License arch tests pass in the Wasm and compose lanes; no budget raised. The tree did not build on main after #414/#450 until 38600a525 (`mood.Book` callers, the sky song's generated key and its pins). The `game` tests pass under -race on their own; in a full local gate, while another lane shared the machine, they went past the 10-minute timeout.
+- Save and determinism: no schema change (SaveVersion 18, `save_schema.txt` unchanged). Saves from before this change start plugin state fresh. A save at 3 h then load then 3 h equals a continuous 6 h run.
+- HUD: the Plugins detail shows "Saved state" lines (sizes, or "not saved yet"), read-only through `View.States`.
+- Boxes: feature checklist 38.4 **Plugin-owned persistent state** and **Plugin migration API** `[x]`; **Content hash/replay compatibility** `[-]` (left: replaying plugin runs, F1); gap row PLG-051 `done`. Refs #19.
+- Open: F1 replaying plugin runs (no issue yet; the lead files it); F2 stale comments at `internal/compose/game/save.go:122` and `:458`; F4 stale loops binary on PATH (harness).

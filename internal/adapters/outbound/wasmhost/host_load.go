@@ -212,26 +212,32 @@ func (m *module) bindHooks(defs map[string]api.FunctionDefinition) string {
 	return ""
 }
 
-// bindState checks the all-or-none save/load exports.
+// bindState checks the all-or-none save/load exports and the optional
+// migrate(from_version i32, len i32) -> i32, which needs all three.
 func (h *Host) bindState(m *module, defs map[string]api.FunctionDefinition) string {
 	_, v := defs["state_version"]
 	_, s := defs["save"]
 	_, l := defs["load"]
-	if !v && !s && !l {
+	mig, hasMig := defs["migrate"]
+	switch {
+	case hasMig && !(v && s && l):
+		return "migrate needs state_version, save and load"
+	case !v && !s && !l:
 		return ""
-	}
-	if !(v && s && l) {
+	case !(v && s && l):
 		return "state_version, save and load must be exported together"
-	}
-	if !sigEq(defs["state_version"], nil, i32) || !sigEq(defs["save"], nil, i32) || !sigEq(defs["load"], i32, i32) {
+	case !sigEq(defs["state_version"], nil, i32) || !sigEq(defs["save"], nil, i32) || !sigEq(defs["load"], i32, i32):
 		return "state_version, save or load has the wrong signature"
+	case hasMig && !sigEq(mig, []api.ValueType{api.ValueTypeI32, api.ValueTypeI32}, i32):
+		return "migrate has the wrong signature"
 	}
 	m.save, m.load = m.inst.ExportedFunction("save"), m.inst.ExportedFunction("load")
+	m.migrate = m.inst.ExportedFunction("migrate") // nil when not exported
 	r, msg := h.once(m, "state_version", m.inst.ExportedFunction("state_version"))
 	if msg != "" {
 		return msg
 	}
-	m.version = uint32(api.DecodeI32(r[0])) // #nosec G115 -- opaque i32 tag bits; only compared for equality (state.go:120)
+	m.version = uint32(api.DecodeI32(r[0])) // #nosec G115 -- i32 bits read as uint32: versions are ordered as uint32, higher is newer (state.go checkBlob)
 	return ""
 }
 
@@ -245,7 +251,7 @@ func (h *Host) readBuffer(m *module) string {
 	if msg != "" {
 		return msg
 	}
-	m.buf, m.bufSize = uint32(api.DecodeI32(p[0])), uint32(api.DecodeI32(n[0])) // #nosec G115 -- i32 bits; checked at host_load.go:249
+	m.buf, m.bufSize = uint32(api.DecodeI32(p[0])), uint32(api.DecodeI32(n[0])) // #nosec G115 -- i32 bits; range checked on the next line
 	if m.bufSize < minBufSize || uint64(m.buf)+uint64(m.bufSize) > uint64(m.mem.Size()) {
 		return fmt.Sprintf("rw_buf (%d, %d bytes) is not %d or more bytes inside memory", m.buf, m.bufSize, minBufSize)
 	}

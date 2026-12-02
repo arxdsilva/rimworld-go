@@ -1,0 +1,10 @@
+{
+  "id": "counter",
+  "name": "Counter",
+  "authors": ["rimworld-go"],
+  "version": "1.0.0",
+  "game": ["0.1"],
+  "api": 1,
+  "capabilities": ["events", "commands", "state"],
+  "description": "Plugin state fixture (38.4), version 1: counts the hours in its state."
+}

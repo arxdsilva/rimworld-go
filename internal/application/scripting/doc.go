@@ -12,7 +12,8 @@
 // A plugin's scripts are the files scripts/**.star in its folder, in the
 // Starlark language (a small, deterministic dialect of Python). Every file
 // is a module run once at start; its globals are then frozen, so a script
-// keeps no state between calls: state lives in the game. Hooks are
+// keeps no state between calls in its globals: state lives in the game,
+// or in the file's plugin state (ctx.state, see "Saving"). Hooks are
 // top-level functions a file defines; every file's hooks run, files in
 // path order, plugins in load order:
 //
@@ -115,6 +116,7 @@
 //	health     a stat_mod conditioned on "injured" or a bio condition
 //	recipes    the recipe_done event, and ctx.place in it
 //	worldgen   the map_generated event, and ctx.place in it
+//	state      ctx.state, ctx.set_state, STATE_VERSION, migrate
 //
 // A hook function whose capability the plugin did not declare gets a
 // warning and is never called. A ctx attribute used without its
@@ -195,7 +197,40 @@
 //
 // # Saving
 //
-// A save holds no script state: registrations, stat modifiers and panels
-// are rebuilt from the plugins on load. Panels are empty after a load
+// Registrations, stat modifiers and panels are not saved: they are
+// rebuilt from the plugins on load, and panels are empty after a load
 // until the next in-game hour.
+//
+// A Starlark file of a plugin that declares the state capability may keep
+// one value through saves (its plugin state). It opts in with a top-level
+// STATE_VERSION, an int from 1 to 2147483647 that the plugin raises when
+// the state's shape changes; any other value, or STATE_VERSION without the
+// capability, is a warning and the file keeps no state.
+//
+//	ctx.state          the file's state, or None; frozen (copy it with list() or dict() to change it)
+//	ctx.set_state(v)   v becomes the state; None drops it (not in panel, validate_command or the def hooks)
+//
+// A state is None, True, False, ints, strings, bytes, and lists, tuples
+// and dicts of them, dict keys strings or ints, at most 32 levels deep and
+// 64 KiB encoded. Floats, sets, functions, ctx, pawns and structs cannot
+// be saved: set_state with one is an error and turns the file off.
+// Dicts come back in a canonical key order (by the keys' encoded bytes:
+// ints before strings), not insertion order, so the same state always saves the same bytes. A set_state takes effect when
+// the call ends without an error, with the call's commands: ctx.state
+// reads the new value for the rest of the call, a call that fails or runs
+// over keeps the previous state, and the on_pawn calls of one tick commit
+// together. A state set in map_generated is kept and saved.
+//
+// On load a state saved at the file's STATE_VERSION is restored as is. An
+// older one goes to the file's migrate function:
+//
+//	migrate(version, state)   at load, for a state saved at an older STATE_VERSION: returns the
+//	                          state for the current one, or None to start fresh (no ctx, MaxSteps)
+//
+// The saved state is dropped, and the file starts with no state but stays
+// on, when it was saved by a newer STATE_VERSION,
+// when it is older and the file has no migrate, when migrate fails, runs
+// over or returns a value that cannot be saved, or when the blob is
+// damaged. A file that is turned off is not saved, and a file that no
+// longer declares STATE_VERSION drops its state.
 package scripting

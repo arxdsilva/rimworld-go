@@ -306,39 +306,79 @@ func TestModStateLoadNotices(t *testing.T) {
 	}
 }
 
-// C8 (AC-5): a new game after a game on the same mux equals it on a fresh
-// mux.
+// C8 (AC-5), 38.4 C6: a new game after a game on the same mux equals it
+// on a fresh mux, with Wasm and Starlark state; a state the seeded plugin
+// sets in map_generated survives the new game's Reset and is saved first.
 func TestNewGameAfterGame(t *testing.T) {
 	t.Parallel()
-	m := tallyMux(t)
-	hours(started(t, m, colony(t, 11)), 4)
-	b := started(t, m, colony(t, 12))
-	hours(b, 3)
-	f := tallyMux(t)
-	fb := started(t, f, colony(t, 12))
-	hours(fb, 3)
-	if b.StateHash() != fb.StateHash() || !reflect.DeepEqual(m.SaveBlobs(), f.SaveBlobs()) || !reflect.DeepEqual(m.Stats(), f.Stats()) {
-		t.Fatalf("after a game: hash %x, blobs %v; fresh: %x, %v", b.StateHash(), m.SaveBlobs(), fb.StateHash(), f.SaveBlobs())
+	for _, tc := range []struct {
+		name   string
+		extra  func() []modding.Plugin
+		colony func(t *testing.T, seed uint64) *appgame.Game
+		first  string // the plugin of the first saved blob
+	}{
+		{"wasm", func() []modding.Plugin { return nil }, colony, "tally"},
+		{"wasm and starlark", func() []modding.Plugin { return starPlugins("v1", "counter") }, colony, "tally"},
+		{"seeded", func() []modding.Plugin { return starPlugins("seeded", "seeded") }, genColony, "seeded"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux := func() *scriptMux {
+				if tc.first == "seeded" {
+					return testMux(t, append(tc.extra(), wasmPlugin("tally", "scripts/tally.wasm", tallyWasm(t)))...)
+				}
+				return tallyMux(t, tc.extra()...)
+			}
+			m := mux()
+			hours(started(t, m, tc.colony(t, 11)), 4)
+			b := started(t, m, tc.colony(t, 12))
+			hours(b, 3)
+			f := mux()
+			fb := started(t, f, tc.colony(t, 12))
+			hours(fb, 3)
+			bs := m.SaveBlobs()
+			if b.StateHash() != fb.StateHash() || !reflect.DeepEqual(bs, f.SaveBlobs()) || !reflect.DeepEqual(m.Stats(), f.Stats()) {
+				t.Fatalf("after a game: hash %x, blobs %v; fresh: %x, %v", b.StateHash(), bs, fb.StateHash(), f.SaveBlobs())
+			}
+			if want := 1 + len(tc.extra()); len(bs) != want || bs[0].Plugin != tc.first {
+				t.Fatalf("blobs %v: want %d, %s first", bs, want, tc.first)
+			}
+		})
 	}
 }
 
-// C8 (AC-5): a load after a game equals the same load on a fresh mux.
+// C8 (AC-5), 38.4 C6: a load after a game equals the same load on a fresh
+// mux, with Wasm and Starlark state.
 func TestLoadAfterGame(t *testing.T) {
 	t.Parallel()
-	s := tallyMux(t)
-	src := started(t, s, colony(t, 11))
-	hours(src, 2)
-	data := saved(t, src)
-	m := tallyMux(t)
-	hours(started(t, m, colony(t, 12)), 4)
-	a := loaded(t, m, data)
-	hours(a, 2)
-	f := tallyMux(t)
-	fa := loaded(t, f, data)
-	hours(fa, 2)
-	if a.StateHash() != fa.StateHash() || !reflect.DeepEqual(m.SaveBlobs(), f.SaveBlobs()) || !reflect.DeepEqual(m.Stats(), f.Stats()) {
-		t.Fatalf("after a game: hash %x, blobs %v, stats %+v; fresh: %x, %v, %+v", a.StateHash(), m.SaveBlobs(), m.Stats(),
-			fa.StateHash(), f.SaveBlobs(), f.Stats())
+	for _, tc := range []struct {
+		name  string
+		extra func() []modding.Plugin
+	}{
+		{"wasm", func() []modding.Plugin { return nil }},
+		{"wasm and starlark", func() []modding.Plugin { return starPlugins("v1", "counter") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := tallyMux(t, tc.extra()...)
+			src := started(t, s, colony(t, 11))
+			hours(src, 2)
+			data := saved(t, src)
+			m := tallyMux(t, tc.extra()...)
+			hours(started(t, m, colony(t, 12)), 4)
+			a := loaded(t, m, data)
+			hours(a, 2)
+			f := tallyMux(t, tc.extra()...)
+			fa := loaded(t, f, data)
+			hours(fa, 2)
+			if a.StateHash() != fa.StateHash() || !reflect.DeepEqual(m.SaveBlobs(), f.SaveBlobs()) || !reflect.DeepEqual(m.Stats(), f.Stats()) {
+				t.Fatalf("after a game: hash %x, blobs %v, stats %+v; fresh: %x, %v, %+v", a.StateHash(), m.SaveBlobs(), m.Stats(),
+					fa.StateHash(), f.SaveBlobs(), f.Stats())
+			}
+			if bs := m.SaveBlobs(); len(bs) != 1+len(tc.extra()) {
+				t.Fatalf("blobs: %v", bs)
+			}
+		})
 	}
 }
 

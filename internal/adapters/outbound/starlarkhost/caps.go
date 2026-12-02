@@ -46,6 +46,7 @@ var hookCaps = map[string]pluginapi.Capability{
 	"panel":            pluginapi.UI,
 	"on_action":        pluginapi.UI,
 	"run_incident":     pluginapi.Incidents,
+	"migrate":          pluginapi.State, // LoadState's, no ctx; not a scripting.Hook
 }
 
 // attrCaps is every ctx attribute's rule; a name not here is denied.
@@ -71,6 +72,8 @@ var attrCaps = []attrRule{
 	{name: "place", writes: true, hooks: []string{"on_event"}, byEvent: map[scripting.EventKind]pluginapi.Capability{
 		scripting.RecipeDone: pluginapi.Recipes, scripting.MapGenerated: pluginapi.Worldgen,
 	}},
+	{name: "state", cap: pluginapi.State},
+	{name: "set_state", cap: pluginapi.State, writes: true},
 }
 
 // readOnlyHooks are the hooks whose ctx may not queue commands.
@@ -116,8 +119,8 @@ func (c *call) allowed(name string) error {
 }
 
 // gate takes out of m the hooks its plugin may not have, each with a
-// warning, so no caller can call one; then reads its EVENTS. Hooks go in
-// name order, so the warnings do too.
+// warning, so no caller can call one; then reads its STATE_VERSION and
+// its EVENTS. Hooks go in name order, so the warnings do too.
 func (h *Host) gate(m *module) {
 	for _, name := range slices.Sorted(maps.Keys(hookCaps)) {
 		fn, ok := m.globals[name].(starlark.Callable)
@@ -127,6 +130,7 @@ func (h *Host) gate(m *module) {
 		delete(m.globals, name)
 		h.warn(m, lineOf(fn), fmt.Sprintf("defines %s but plugin.json does not declare %s; it is never called", name, hookCaps[name]))
 	}
+	h.gateState(m)
 	h.subscribe(m)
 }
 

@@ -53,12 +53,15 @@ func tallyWasm(t *testing.T) []byte {
 }
 
 // guest is a small module built in Go: on_hour posts hour (traps when
-// trapHour), and with state it exports state_version 1, a save that writes
-// nothing (traps when trapSave) and a load that accepts anything.
+// trapHour), and with state it exports state_version (version, 1 when 0),
+// a save that writes nothing (traps when trapSave), a load that accepts
+// anything and, with migrate, a migrate that keeps the old state as is.
 type guest struct {
 	hour            string
 	trapHour, state bool
 	trapSave        bool
+	version         int64
+	migrate         bool
 }
 
 func sleb(v int64) []byte {
@@ -103,9 +106,12 @@ func (g guest) bytes() []byte {
 		if g.trapSave {
 			save = body([]byte{wasmtest.OpUnreachable})
 		}
-		b.Export("state_version", wasmtest.KindFunc, b.Func(nil, []byte{i}, nil, body(i32(1))...))
+		b.Export("state_version", wasmtest.KindFunc, b.Func(nil, []byte{i}, nil, body(i32(max(g.version, 1)))...))
 		b.Export("save", wasmtest.KindFunc, b.Func(nil, []byte{i}, nil, save...))
 		b.Export("load", wasmtest.KindFunc, b.Func([]byte{i}, []byte{i}, nil, body(i32(0))...))
+		if g.migrate { // migrate(from, n) -> n: the old state, as is
+			b.Export("migrate", wasmtest.KindFunc, b.Func([]byte{i, i}, []byte{i}, nil, body([]byte{wasmtest.OpLocalGet, 1})...))
+		}
 	}
 	return b.Bytes()
 }

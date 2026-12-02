@@ -13,7 +13,8 @@ const (
 	MaxNotes = 16          // notes kept until taken, the last one saying more were dropped
 )
 
-// Blob is one Wasm file's versioned save data, opaque outside wasmhost.
+// Blob is one plugin file's versioned save data (Starlark or Wasm),
+// opaque outside its host.
 type Blob struct {
 	Plugin, File string
 	Data         []byte
@@ -25,9 +26,10 @@ type Note struct {
 	Plugin, File, Msg string
 }
 
-// Source is the run's Wasm mod state for a real save. Only the save path
-// calls it; StateHash never does. The composition root's mux implements
-// it over wasmhost (W2-compose).
+// Source is the run's plugin state (Starlark and Wasm files) for a real
+// save. Only the save path calls it; StateHash never does. The
+// composition root's mux implements it over starlarkhost and wasmhost
+// (W2-compose).
 type Source interface {
 	SaveBlobs() []Blob
 }

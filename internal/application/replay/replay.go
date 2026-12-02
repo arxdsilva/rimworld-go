@@ -11,8 +11,12 @@ import (
 	"rimworld-go/internal/domain/sim/command"
 )
 
-// Version is the replay file format version this package writes and reads.
-const Version = 1
+// The replay file format versions: this package writes Version and reads
+// [MinVersion, Version].
+const (
+	Version    = 2
+	MinVersion = 1
+)
 
 // Sim is the simulation a replay records and re-runs.
 type Sim interface {
@@ -50,6 +54,7 @@ type Checkpoint struct {
 // strictly increasing ticks, none after Ticks.
 type File struct {
 	Version     int          `json:"version"`
+	Content     string       `json:"content,omitempty"` // the recorded run's content hash, 16 lowercase hex digits
 	Options     Options      `json:"options"`
 	Ticks       uint64       `json:"ticks"`
 	Every       uint64       `json:"every"`
@@ -62,15 +67,17 @@ type Recorder struct {
 	sim     Sim
 	opts    Options
 	every   uint64
+	content uint64 // the run's content hash (contentid.Of(...).Hash)
 	seq     uint64
 	entries []Entry
 	points  []Checkpoint
 }
 
 // NewRecorder wraps sim, checkpointing its current tick at once and then
-// every ticks (0: only the first and the final tick).
-func NewRecorder(sim Sim, o Options, every uint64) *Recorder {
-	r := &Recorder{sim: sim, opts: o, every: every}
+// every ticks (0: only the first and the final tick). content is the run's
+// content hash, which the file records.
+func NewRecorder(sim Sim, o Options, every, content uint64) *Recorder {
+	r := &Recorder{sim: sim, opts: o, every: every, content: content}
 	r.checkpoint()
 	return r
 }
@@ -115,6 +122,7 @@ func (r *Recorder) File() File {
 	ticks := uint64(r.sim.Tick())
 	f := File{
 		Version:     Version,
+		Content:     hashString(r.content),
 		Options:     r.opts,
 		Ticks:       ticks,
 		Every:       r.every,
@@ -142,6 +150,30 @@ type Mismatch struct {
 // Error names the mismatching tick and both hashes.
 func (m *Mismatch) Error() string {
 	return "replay: state hash mismatch at tick " + utoa(m.Tick) + ": want " + m.Want + ", got " + m.Got
+}
+
+// ContentMismatch is a recording made with other content than the run that
+// checks it: Want is the file's content hash, Got the run's.
+type ContentMismatch struct {
+	Want, Got string
+}
+
+// Error names both content hashes.
+func (m *ContentMismatch) Error() string {
+	return "replay: content hash mismatch: recorded " + m.Want + ", this run " + m.Got
+}
+
+// CheckContent compares f's content hash with content: known is false when
+// f records none (a version 1 file), and err is a *ContentMismatch when they
+// differ.
+func CheckContent(f File, content uint64) (known bool, err error) {
+	if f.Content == "" {
+		return false, nil
+	}
+	if got := hashString(content); got != f.Content {
+		return true, &ContentMismatch{Want: f.Content, Got: got}
+	}
+	return true, nil
 }
 
 // Verify re-runs f on a Sim built by start and returns a *Mismatch at the

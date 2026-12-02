@@ -58,6 +58,7 @@ func TestCapsTableComplete(t *testing.T) {
 		"map": {cap: pluginapi.World}, "world": {cap: pluginapi.World},
 		"order": {cap: pluginapi.Jobs, writes: true, hooks: []string{"on_pawns", "on_pawn"}},
 		"place": {writes: true, hooks: []string{"on_event"}},
+		"state": {cap: pluginapi.State}, "set_state": {cap: pluginapi.State, writes: true},
 	}
 	if len(attrCaps) != len(wantAttrs) {
 		t.Errorf("attrCaps has %d rows, want %d", len(attrCaps), len(wantAttrs))
@@ -97,6 +98,7 @@ func TestCapsTableComplete(t *testing.T) {
 		"on_event": pluginapi.Events, "register_defs": pluginapi.Defs,
 		"validate_defs": pluginapi.Validate, "validate_command": pluginapi.Validate,
 		"panel": pluginapi.UI, "on_action": pluginapi.UI, "run_incident": pluginapi.Incidents,
+		"migrate": pluginapi.State,
 	}
 	if !maps.Equal(hookCaps, wantHooks) {
 		t.Errorf("hookCaps = %v, want %v", hookCaps, wantHooks)
@@ -148,7 +150,7 @@ func TestCapsTableComplete(t *testing.T) {
 func TestCtxAttrsUnchanged(t *testing.T) {
 	t.Parallel()
 	legacy := []string{"colonists", "count", "day", "hour", "letter", "message", "pawn", "pawns", "rand", "season", "spawn", "tick", "wealth"}
-	want := slices.Concat(legacy, queryAttrs, orderAttrs)
+	want := slices.Concat(legacy, queryAttrs, orderAttrs, stateAttrs)
 	slices.Sort(want)
 	if got := (&ctxValue{c: &call{}}).AttrNames(); !slices.Equal(got, want) || len(slices.Compact(slices.Clone(got))) != len(got) {
 		t.Errorf("AttrNames() = %v, want %v, each once", got, want)
@@ -224,7 +226,7 @@ func capSet(cs ...pluginapi.Capability) pluginapi.Set {
 // allCaps grants every capability.
 var allCaps = capSet(pluginapi.Query, pluginapi.Commands, pluginapi.Events, pluginapi.World, pluginapi.Defs,
 	pluginapi.Validate, pluginapi.UI, pluginapi.Incidents, pluginapi.Jobs, pluginapi.Stats, pluginapi.Health,
-	pluginapi.Recipes, pluginapi.Worldgen)
+	pluginapi.Recipes, pluginapi.Worldgen, pluginapi.State)
 
 // declared is a plugin that declares caps, with files as path, source pairs.
 func declared(id string, caps pluginapi.Set, files ...string) Plugin {
@@ -369,10 +371,10 @@ func TestReadOnlyHookScope(t *testing.T) {
 			}
 		}
 	}
-	if writes != 5*len(readOnlyHooks) {
-		t.Errorf("checked %d writes, want message, letter, spawn, order, place in each of %d hooks", writes, len(readOnlyHooks))
+	if writes != 6*len(readOnlyHooks) {
+		t.Errorf("checked %d writes, want message, letter, spawn, order, place, set_state in each of %d hooks", writes, len(readOnlyHooks))
 	}
-	for _, attr := range []string{"message", "letter", "spawn", "order", "place"} {
+	for _, attr := range []string{"message", "letter", "spawn", "order", "place", "set_state"} {
 		h := New([]Plugin{declared("v", allCaps, "scripts/v.star", "def validate_command(ctx, cmd):\n    ctx."+attr+"\n")})
 		_, why, res := h.ValidateCommand(scripting.CommandView{Kind: "build"}, scripting.Event{Tick: 1}, &fakeWorld{}, nil)
 		want := "ctx." + attr + " is read-only in validate_command"

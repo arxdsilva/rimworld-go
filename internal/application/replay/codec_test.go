@@ -5,7 +5,9 @@ package replay_test
 
 import (
 	"bytes"
+	"errors"
 	"math"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -18,7 +20,7 @@ const h = "00000000000000ab"
 
 func sample() replay.File {
 	return replay.File{
-		Version: 1, Options: replay.Options{Seed: 9, Width: 4, Height: 5}, Ticks: 10, Every: 5,
+		Version: 2, Content: "0000000000000abc", Options: replay.Options{Seed: 9, Width: 4, Height: 5}, Ticks: 10, Every: 5,
 		Commands: []replay.Entry{
 			{At: 0, Seq: 1, Cmd: command.Command{Kind: command.MovePawn, X: 1, Name: "x"}},
 			{At: 3, Seq: 2, Cmd: command.Command{Kind: command.MovePawn, Pawn: 7}},
@@ -50,7 +52,7 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, f) {
 		t.Fatalf("round trip: %v %+v", err, got)
 	}
-	empty := replay.File{Version: 1, Options: replay.Options{Width: 1, Height: 1}}
+	empty := replay.File{Version: 2, Content: h, Options: replay.Options{Width: 1, Height: 1}}
 	got, err = replay.Decode(strings.NewReader(enc(t, empty)))
 	if err != nil || !reflect.DeepEqual(got, empty) {
 		t.Fatalf("empty round trip: %v %+v", err, got)
@@ -62,7 +64,11 @@ func TestDecodeRejects(t *testing.T) {
 	tests := []struct {
 		name, in, want string
 	}{
-		{"version", mut(func(f *replay.File) { f.Version = 2 }), "version 2"},
+		{"version 3", mut(func(f *replay.File) { f.Version = 3 }), "version 3"},
+		{"version 0", mut(func(f *replay.File) { f.Version = 0 }), "version 0"},
+		{"v1 with content", mut(func(f *replay.File) { f.Version = 1 }), "content needs version 2"},
+		{"v2 without content", mut(func(f *replay.File) { f.Content = "" }), "content"},
+		{"v2 malformed content", mut(func(f *replay.File) { f.Content = "ABC" }), "content: malformed"},
 		{"unknown field", strings.Replace(enc(t, sample()), `"every"`, `"bogus": 1, "every"`, 1), "bogus"},
 		{"not json", "{", "decode"},
 		{"width zero", mut(func(f *replay.File) { f.Options.Width = 0 }), "options.width"},
@@ -95,8 +101,44 @@ func TestDecodeRejects(t *testing.T) {
 			}
 		})
 	}
-	if _, err := replay.Decode(strings.NewReader(mut(func(f *replay.File) { f.Version = 2 }))); !strings.Contains(err.Error(), "1") {
-		t.Fatal("error must name both versions")
+	if _, err := replay.Decode(strings.NewReader(mut(func(f *replay.File) { f.Version = 3 }))); !strings.Contains(err.Error(), "1 to 2") {
+		t.Fatal("error must name the supported versions")
+	}
+}
+
+func TestDecodeVersions(t *testing.T) {
+	b, err := os.ReadFile("testdata/v1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := replay.Decode(bytes.NewReader(b))
+	if err != nil || f.Version != 1 || f.Content != "" || len(f.Checkpoints) != 2 {
+		t.Fatalf("v1 fixture: %v %+v", err, f)
+	}
+	// A fresh version 2 file rewritten to version 1 (content dropped) decodes too.
+	v2 := sample()
+	v2.Version, v2.Content = 1, ""
+	if _, err := replay.Decode(strings.NewReader(enc(t, v2))); err != nil {
+		t.Fatalf("rewritten v1: %v", err)
+	}
+}
+
+func TestCheckContent(t *testing.T) {
+	f := sample()
+	if known, err := replay.CheckContent(f, 0xabc); !known || err != nil {
+		t.Fatalf("match: %v %v", known, err)
+	}
+	known, err := replay.CheckContent(f, 0xdef)
+	var cm *replay.ContentMismatch
+	if !known || !errors.As(err, &cm) || cm.Want != "0000000000000abc" || cm.Got != "0000000000000def" {
+		t.Fatalf("mismatch: %v %v", known, err)
+	}
+	if !strings.Contains(err.Error(), cm.Want) || !strings.Contains(err.Error(), cm.Got) {
+		t.Fatalf("Error() must name both: %v", err)
+	}
+	f.Version, f.Content = 1, ""
+	if known, err := replay.CheckContent(f, 0xdef); known || err != nil {
+		t.Fatalf("v1: %v %v", known, err)
 	}
 }
 

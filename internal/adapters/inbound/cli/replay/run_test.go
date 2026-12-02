@@ -5,6 +5,8 @@ package replay
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -12,6 +14,7 @@ import (
 	"testing"
 
 	"rimworld-go/internal/application/game"
+	"rimworld-go/internal/application/game/contentid"
 	appreplay "rimworld-go/internal/application/replay"
 	"rimworld-go/internal/domain/sim/command"
 )
@@ -20,7 +23,7 @@ func record(t *testing.T) string {
 	t.Helper()
 	o := appreplay.Options{Seed: 7, Width: 24, Height: 24}
 	g := game.NewColony(game.Config{Seed: o.Seed, Width: o.Width, Height: o.Height})
-	r := appreplay.NewRecorder(g, o, 50)
+	r := appreplay.NewRecorder(g, o, 50, contentid.Current().Hash)
 	r.Step(20)
 	r.Apply(command.Command{Kind: command.DesignateStockpile, X: 3, Y: 3, X2: 5, Y2: 5})
 	r.Step(60)
@@ -45,7 +48,52 @@ func run(args ...string) (int, string, string) {
 
 func TestMainRecordThenVerify(t *testing.T) {
 	code, out, errOut := run("verify", record(t))
-	if code != 0 || !strings.HasPrefix(out, "ok: ") || !strings.Contains(out, "2 commands") {
+	if code != 0 || !strings.Contains(out, "\nok: ") || !strings.Contains(out, "2 commands") ||
+		!strings.HasPrefix(out, "content: match "+fmt.Sprintf("%016x", contentid.Current().Hash)+"\n") {
+		t.Fatalf("exit %d out %q err %q", code, out, errOut)
+	}
+}
+
+// rewrite decodes the recording at path, applies edit to its JSON map and
+// writes the result to a new file in a fresh temp dir.
+func rewrite(t *testing.T, path string, edit func(m map[string]any)) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	edit(m)
+	b, err = json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "rewritten.replay")
+	if err := os.WriteFile(out, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestMainContentMismatchExits1(t *testing.T) {
+	path := rewrite(t, record(t), func(m map[string]any) { m["content"] = "0000000000000001" })
+	code, out, errOut := run("verify", path)
+	want := "content hash mismatch: recorded 0000000000000001, this run " + fmt.Sprintf("%016x", contentid.Current().Hash)
+	if code != 1 || !strings.Contains(out, want) || strings.Contains(out, "ok:") {
+		t.Fatalf("exit %d out %q err %q, want 1 and %q", code, out, errOut, want)
+	}
+}
+
+func TestMainVerifiesV1File(t *testing.T) {
+	path := rewrite(t, record(t), func(m map[string]any) {
+		m["version"] = 1
+		delete(m, "content")
+	})
+	code, out, errOut := run("verify", path)
+	if code != 0 || !strings.Contains(out, "content: unknown (replay version 1)") || !strings.Contains(out, "ok:") {
 		t.Fatalf("exit %d out %q err %q", code, out, errOut)
 	}
 }
@@ -68,7 +116,7 @@ func TestMainTamperedExits1(t *testing.T) {
 	}
 	code, out, _ := run("verify", path)
 	want := "replay: checkpoint tick " + strconv.FormatUint(tick, 10) + ": hash "
-	if code != 1 || !strings.HasPrefix(out, want) {
+	if code != 1 || !strings.Contains(out, "\n"+want) {
 		t.Fatalf("exit %d out %q, want prefix %q", code, out, want)
 	}
 }
@@ -135,5 +183,5 @@ func TestMainPreStartCommandExits2(t *testing.T) {
 }
 
 func versionBump(s string) string {
-	return strings.Replace(s, `"version": 1`, `"version": 99`, 1)
+	return strings.Replace(s, `"version": 2`, `"version": 99`, 1)
 }

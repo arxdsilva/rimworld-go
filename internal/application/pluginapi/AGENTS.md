@@ -5,7 +5,7 @@ The versioned contract between plugins and the host: the plugin API version a `p
 
 ## Owns
 - `Version`, `MinVersion` (both 1 today): a plugin outside `[MinVersion, Version]` does not load.
-- `Capability` (13 names: query, commands, events, world, defs, validate, ui, incidents, jobs, stats, health, recipes, worldgen) and `Set` (a bitset; `Has`, `Names`).
+- `Capability` (14 names: query, commands, events, world, defs, validate, ui, incidents, jobs, stats, health, recipes, worldgen, state) and `Set` (a bitset; `Has`, `Names`).
 - `Parse`: names to a `Set`, reporting unknown and repeated names.
 
 ## Contracts

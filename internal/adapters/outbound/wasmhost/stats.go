@@ -6,11 +6,12 @@ package wasmhost
 // Stat is one loaded file's counters.
 type Stat struct {
 	Plugin, File string
-	Fuel         uint64 // fuel spent by hook and load calls (not the load-time setup, not save: it runs on a copy)
-	Calls        uint64 // guest calls made: hook (one per on_pawn pawn) and load
+	Fuel         uint64 // fuel spent by hook and load calls (not the load-time setup, not save or migrate: they run on a copy)
+	Calls        uint64 // guest calls made: hook (one per on_pawn pawn) and load (not save or migrate)
 	Pages        uint32 // memory size now, in 64 KiB pages
 	Off          bool   // disabled
 	State        bool   // exports state_version, save and load
+	Version      uint32 // state_version(), 0 without state
 }
 
 // Stats lists every loaded file's counters, in load order. A file that
@@ -28,6 +29,7 @@ func (h *Host) StatsInto(dst []Stat) []Stat {
 			Plugin: m.plugin, File: m.path,
 			Fuel: m.spent, Calls: m.calls,
 			Pages: pages(m), Off: m.off, State: m.save != nil,
+			Version: m.version, // 0 without state: only bindState sets it
 		})
 	}
 	return dst

@@ -8,31 +8,34 @@ import (
 	"testing"
 )
 
-// The capabilities are a closed enum of thirteen distinct names in
+// The capabilities are a closed enum of fourteen distinct names in
 // canonical order; the zero value has no name and is in no set.
 func TestCapabilityNames(t *testing.T) {
 	want := []string{"query", "commands", "events", "world", "defs", "validate", "ui",
-		"incidents", "jobs", "stats", "health", "recipes", "worldgen"}
+		"incidents", "jobs", "stats", "health", "recipes", "worldgen", "state"}
 	for i, n := range want {
 		if c := Capability(i + 1); c.String() != n {
 			t.Errorf("Capability(%d) = %q, want %q", i+1, c.String(), n)
 		}
 	}
-	if Worldgen != Capability(len(want)) {
-		t.Errorf("Worldgen = %d, want the last of %d", Worldgen, len(want))
+	if State != Capability(len(want)) {
+		t.Errorf("State = %d, want the last of %d", State, len(want))
 	}
 	if Capability(0).String() != "" || Capability(len(want)+1).String() != "" {
 		t.Error("a value outside the enum has a name")
 	}
-	if Set(^uint32(0)).Has(0) || Set(^uint32(0)).Has(Worldgen+1) {
+	if Set(^uint32(0)).Has(0) || Set(^uint32(0)).Has(State+1) {
 		t.Error("a full set has a value outside the enum")
+	}
+	if s, unknown, dup := Parse([]string{"state"}); !s.Has(State) || unknown != nil || dup != nil {
+		t.Errorf(`Parse(["state"]) = %v, %v, %v, want {state}`, s.Names(), unknown, dup)
 	}
 }
 
 // Legacy is query, commands and events, nothing else.
 func TestLegacy(t *testing.T) {
 	l := Legacy()
-	for c := Query; c <= Worldgen; c++ {
+	for c := Query; c <= State; c++ {
 		if got, want := l.Has(c), c == Query || c == Commands || c == Events; got != want {
 			t.Errorf("Legacy().Has(%s) = %v, want %v", c, got, want)
 		}
