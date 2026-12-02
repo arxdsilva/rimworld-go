@@ -34,7 +34,7 @@ const (
 	// eats roughly 6 to 16 sittings, never an unbounded stream.
 	BingeGap = clock.TicksPerHour
 	// BreakRetryTicks: once a break ends (natural recovery, an arrest or
-	// the player's End, being downed, a spree that turns into a fight) the
+	// the player's End, being downed, a social fight's end) the
 	// colonist starts no new mood break for this long. Original tuning: a
 	// retry cooldown (hysteresis) under the 3-day catharsis, so a break cut
 	// short (no catharsis) or a brittle colonist whose thresholds sit above

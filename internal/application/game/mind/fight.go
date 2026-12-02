@@ -17,7 +17,8 @@ import (
 // or leaves; after FightMinTicks a recovery roll every fightRecoverEvery
 // ticks ends it. Each fighter then rolls its own outcome, an opinion
 // memory of the other, which is also the pair's cooldown. A social fight
-// is not a mood break: no catharsis, no calm window.
+// is not a mood break: no catharsis. Its end opens the retry window
+// (BreakRetryTicks) unless one is already running.
 //
 // State lives only in the game's saved records: the break (kind, until =
 // start + FightMinTicks) and the brawl job (Target = the partner).
@@ -105,7 +106,8 @@ func (m *Mind) fight(id entity.EntityID, j job.Record, now, until uint64) bool {
 
 // EndFight ends id's fight with foe (0: unknown) for both: the breaks and
 // brawl jobs go, and each fighter rolls its own outcome memory of the
-// other.
+// other. A living fighter with no retry window running gets one; a running
+// one is not reset.
 func (m *Mind) EndFight(id, foe entity.EntityID) {
 	h := m.h
 	fighters := [2]entity.EntityID{id}
@@ -119,6 +121,9 @@ func (m *Mind) EndFight(id, foe entity.EntityID) {
 	for _, f := range fighters[:n] {
 		h.ClearBreak(f)
 		h.StopBrawl(f)
+		if h.Alive(f) && m.track[f].Next <= h.Now() {
+			m.hold(f)
+		}
 	}
 	if n == 2 {
 		h.Outcome(fighters[0], fighters[1])

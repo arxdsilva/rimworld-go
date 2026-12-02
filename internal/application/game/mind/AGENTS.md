@@ -22,11 +22,11 @@ Mental breaks: the hourly break check (wiki tiers, MTB, trait-shifted thresholds
 
 ## Invariants
 - Every roll comes from `Host.Roll` (the game's social stream); no map iteration.
-- Hysteresis: a break lasts its drawn duration; retargeting and insults keep their own cooldowns. Natural recovery grants timed catharsis. Interrupting Berserk (arrest or downing) also grants catharsis; other forced interruptions do not. Every end (natural, End, downed, a spree that turns into a fight) opens a `BreakRetryTicks` retry window with no break check and no roll; a social fight keeps a running window; `Force` ignores it. Sleeping pawns skip break and inspiration checks.
+- Hysteresis: a break lasts its drawn duration; retargeting and insults keep their own cooldowns. Natural recovery grants timed catharsis. Interrupting Berserk (arrest or downing) also grants catharsis; other forced interruptions do not. Every end (natural, End, downed, a dementia wander, a spree that turns into a fight, `EndFight`) opens a `BreakRetryTicks` retry window with no break check and no roll; a social fight keeps a running window without resetting it; the dead keep none; `Force` ignores it. Sleeping pawns skip break and inspiration checks.
 
 ## Hot paths
 - `Tick` runs per standing colonist per tick: off its hourly check tick a calm colonist costs one map lookup and no roll. `Downed` runs per downed pawn per tick: one map lookup. `Brawl` runs per fighter per tick: value host calls only.
 
 ## Tests
-- Unit tests here run against `fakeHost` (host_test.go); no-flap tests `TestSpreeDoesNotFlap`, `TestBerserkDoesNotFlap`, `TestInterruptedBreakDoesNotForceImmunity`, `TestBreakRetryCooldownDoesNotFlap`, `TestBreakRetryWindowOutlastsAFight` (retry_test.go), `TestSleepingPawnSkipsBreakAndInspirationChecks`, `TestTantrumDoesNotFlap` (tantrum_test.go).
-- Whole-game tests: `internal/application/game/mental_targets_test.go`, `mental_test.go`, `fight_test.go`.
+- Unit tests here run against `fakeHost` (host_test.go); no-flap tests `TestSpreeDoesNotFlap`, `TestBerserkDoesNotFlap`, `TestInterruptedBreakDoesNotForceImmunity`, `TestBreakRetryCooldownDoesNotFlap`, `TestBreakRetryWindowOutlastsAFight`, `TestFightLeavesNoWindowOnTheDead` (retry_test.go), `TestSleepingPawnSkipsBreakAndInspirationChecks`, `TestTantrumDoesNotFlap` (tantrum_test.go).
+- Whole-game tests: `internal/application/game/mental_targets_test.go`, `mental_test.go`, `mental_retry_test.go`, `fight_test.go`.

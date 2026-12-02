@@ -13,7 +13,7 @@ import (
 // breakEnd is one way a break comes to an end in the fake world.
 type breakEnd struct {
 	name string
-	kind mentalbreak.Kind
+	kind mentalbreak.Kind // None: end starts the break itself
 	end  func(f *fakeHost, m *Mind)
 }
 
@@ -44,6 +44,21 @@ var breakEnds = []breakEnd{
 		m.StartFight(1, 2)
 		m.EndFight(1, 2)
 	}},
+	{"dementia wander", mentalbreak.None, func(f *fakeHost, m *Mind) {
+		f.SetBreak(1, mentalbreak.SadWander, f.now+mentalbreak.DementiaWanderTicks) // the game's aging writes the record itself
+		f.now += mentalbreak.DementiaWanderTicks
+		m.Tick(1, job.Record{})
+	}},
+	{"social fight", mentalbreak.None, func(_ *fakeHost, m *Mind) {
+		m.StartFight(2, 1)
+		m.EndFight(2, 1)
+	}},
+	{"social fight, partner downed", mentalbreak.None, func(f *fakeHost, m *Mind) {
+		m.StartFight(1, 2)
+		f.down[2] = true
+		m.Downed(2)
+		f.down[2] = false
+	}},
 }
 
 // TestBreakRetryCooldownDoesNotFlap is the no-flap test of a break's end:
@@ -61,7 +76,9 @@ func TestBreakRetryCooldownDoesNotFlap(t *testing.T) {
 			m := New(f)
 			f.canHide = true
 			f.rolls = []uint32{0} // every roll that is made breaks
-			m.Force(1, e.kind)
+			if e.kind != mentalbreak.None {
+				m.Force(1, e.kind)
+			}
 			f.now += 10
 			e.end(f, m)
 			if _, _, ok := f.Break(1); ok {
@@ -114,5 +131,24 @@ func TestBreakRetryWindowOutlastsAFight(t *testing.T) {
 	}
 	if !m.Tick(1, job.Record{}) {
 		t.Fatal("no break after the window")
+	}
+}
+
+// TestFightLeavesNoWindowOnTheDead: the survivor of a deadly fight gets the
+// retry window, the dead fighter keeps no track.
+func TestFightLeavesNoWindowOnTheDead(t *testing.T) {
+	f := newFake(1, 2)
+	m := New(f)
+	m.StartFight(1, 2)
+	f.dead[2] = true
+	m.Downed(2)
+	if tr, ok := m.Export().Track[2]; ok {
+		t.Fatalf("the dead fighter keeps a track: %+v", tr)
+	}
+	if got, want := m.Export().Track[1].Next, f.now+BreakRetryTicks; got != want {
+		t.Fatalf("the survivor's window ends at %d, want %d", got, want)
+	}
+	if len(f.recovered) != 0 {
+		t.Fatalf("a social fight is no mood break, yet it recovered %v", f.recovered)
 	}
 }
