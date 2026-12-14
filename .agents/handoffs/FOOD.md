@@ -115,7 +115,7 @@ Atomic final bill input admission · 2026-11-25 · this commit
 - Open: none within this regression scope.
 
 ## FOOD-3-five-cap-auto-slaughter
-Animal population caps and legacy save admission · 2026-12-14 · local PR preparation
+Animal population caps and legacy save admission · 2026-12-14 · this change
 - Changed: per-species culling accepts total, adult male/female and young male/female limits; bonded and pregnant protections are explicit opt-ins. Existing three-limit orders remain the default.
 - Decisions: the five categories and protection choices are public wiki: Animal husbandry (FOOD-3) behavior; the command wire mode and -1 unlimited marker are original tuning. Category shortfalls are resolved before the remaining total shortfall so one animal satisfies overlapping limits without surplus marks. Daily checks and existing no-repeat guards preserve the no-flap invariant.
 - Save: v22 adds six persisted fields; older v1-v21 saves migrate unconfigured limits to unlimited, retaining the prior three limits. A genuine v21 save produced by the original writer, together with round-trip tests and the regenerated save schema, documents compatibility.
@@ -124,7 +124,7 @@ Animal population caps and legacy save admission · 2026-12-14 · local PR prepa
 - Open: a separate user-facing detailed-cap editor; the pending feeding/gestation and animal-index product patches need independent upstream ports and are outside this PR.
 
 ## FOOD-3-detailed-auto-slaughter-editor
-Detailed animal population editor · 2026-12-14 · local stacked PR candidate
+Detailed animal population editor · 2026-12-14 · this change
 - Changed: a per-species detailed editor reads five independent herd limits and pregnancy/bonding controls through the existing World read model; every edit uses SetAutoSlaughter Mode 1.
 - Decisions: legacy three-cap steppers remain visible but disabled while detailed mode is active. Conversion preserves existing adult caps and requires explicit removal of a combined-young cap; the initial total matches the current tame herd size. Numeric layout and stepping are original tuning; detailed stepping has no 30-animal cap.
 - UI: the table summarises detailed young male/female limits as M/F; the editor displays and changes the total. The UI keeps no second copy of the settings.
@@ -139,4 +139,10 @@ Reviewable herd policy and live culling preview · 2026-12-14 · this commit
 - UI: the list exposes the total and protection flags; the scrollable editor shows unmarked counts, existing marks, protected animals and additional marks at the next check. Modifier steps reuse the existing quantity policy.
 - Decisions: original tuning for conversion defaults, atomic edits and presentation. Preview and daily marking share the category-first count plan; marked animals count only as already designated. No new persistent fields or save version.
 - Boxes: FOOD-3 auto-slaughter and FOOD-5 Animals UI existing completed scope strengthened; no additional spec-backlog item claimed.
-- Open: upstream review and hosted CI.
+- Open: none for population policy; broader animal development is separate.
+
+## FOOD-3-population-policy-checklist
+Player population policies · 2026-12-14 · this commit
+- Changed: the Animals window edits and previews per-species total, adult and young sex limits, with pregnancy and bond protection.
+- Save: v22 initializes legacy caps after every map is imported; the historical v21 fixture and a two-map migration regression cover the change.
+- Boxes: vanilla 18.8 **Population control policies** [x]; Refs #103. FOOD-3 and FOOD-5 stay done.

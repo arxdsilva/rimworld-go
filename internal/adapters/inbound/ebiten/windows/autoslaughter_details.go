@@ -59,6 +59,7 @@ func autoCapText(sh interface{ T(string) string }, v int) string {
 	return strconv.Itoa(v)
 }
 
+// original tuning: reuse the five indexed caps and mode-1 command encoding.
 func autoDetailedCommand(species string, c game.AutoSlaughterView) command.Command {
 	limits := autoDetailedCaps(c)
 	return command.Command{
@@ -82,8 +83,7 @@ func autoPopulation(animals []game.AnimalView, species string, c game.AutoSlaugh
 // A conversion starts with the old adult caps and a total equal to the
 // current herd. For a combined young cap, the suggested split preserves
 // its sum, allowing room for protected animals before assigning the rest.
-// The player
-// can review the split and all other limits before applying one command.
+// The player can review the split and all other limits before applying one command.
 // original tuning: conversion defaults, not simulation rules.
 func autoDraft(row autoRow, animals []game.AnimalView) game.AutoSlaughterView {
 	if row.detailed {
@@ -121,6 +121,7 @@ func (w Animals) autoOpenDetails(species string) {
 	}
 }
 
+// original tuning: editor row, column and action-button geometry.
 func (w Animals) autoDetailBody(body gfx.Rect, label string, c *game.AutoSlaughterView, legacyYoung int) {
 	k := w.kit()
 	if k.Button("autoslaughter.details.back", gfx.Rect{X: body.Right() - 85, Y: body.Y - 2, W: 85, H: 24}, w.sh.T("Cancel"), uikit.BtnOpts{}) {

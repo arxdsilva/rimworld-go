@@ -131,7 +131,7 @@ import (
 // v22 (FOOD-3) extends the animal population caps. Older three-cap settings
 // keep their original behavior; the new limits become explicitly unlimited.
 // SaveVersion is the version new saves are written with.
-const SaveVersion = 22
+const SaveVersion = 22 // original tuning: save wire version
 
 // minSaveVersion is the oldest version Load still reads.
 const minSaveVersion = 1
@@ -944,6 +944,9 @@ func LoadContent(r io.Reader, c Content) (*Game, SaveInfo, error) {
 		g.climate = e.Climate.WithCalendar(g.clock.Calendar())
 	}
 	eachMap(g, func() {
+		if info.Version < 22 {
+			g.wl.Herd.MigrateLegacyCaps()
+		}
 		migrateConstructionBasis(g, info.Version)
 		g.warmIndexes(true)
 		haul.MigrateLimits(limitMigrationHost{haulHost{g}}, g.reserve)
@@ -1127,9 +1130,6 @@ func (g *Game) migrateSave(v int) {
 		if g.hasSetup() {
 			g.ng.setup.Difficulty.FriendlyFire = 100
 		}
-		fallthrough
-	case v < 22: // FOOD-3: legacy three-cap settings retain unlimited detailed limits.
-		g.wl.Herd.MigrateLegacyCaps()
 	}
 	g.med.legacyWounds = nil // read only: a v6 save never writes Wounds
 }
