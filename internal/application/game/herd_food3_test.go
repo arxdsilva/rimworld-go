@@ -4,6 +4,8 @@
 package game
 
 import (
+	"bytes"
+	"os"
 	"testing"
 
 	"rimworld-go/internal/application/game/herd"
@@ -304,5 +306,90 @@ func TestAutoSlaughterCapsSurviveASave(t *testing.T) {
 	}
 	if st, ok := l.stacks.Get(sid); !ok || st.Yield != 500 {
 		t.Fatalf("corpse yield after a load: %+v", st)
+	}
+}
+
+func TestDetailedAutoSlaughterCapsSurviveSaveAndProjection(t *testing.T) {
+	g := New(Config{Seed: 88, Width: 20, Height: 10})
+	c := command.Command{Kind: command.SetAutoSlaughter, Name: "goat", Mode: 1, Count: 8, X: 2, Y: 3, X2: 1, Y2: 2, Enabled: true, Queue: true}
+	applyNow(g, c)
+	expected := AutoSlaughterView{
+		Species: "goat", MaxMales: 2, MaxFemales: 3, MaxYoung: -1,
+		Detailed: true, MaxTotal: 8, MaxYoungMales: 1, MaxYoungFemales: 2,
+		AllowPregnant: true, AllowBonded: true,
+	}
+	if rows := g.World().AutoSlaughter; len(rows) != 1 || rows[0] != expected {
+		t.Fatalf("detailed caps world projection: %+v", rows)
+	}
+	before := g.StateHash()
+	caps, ok := g.wl.Herd.Caps["goat"]
+	if !ok || !caps.Detailed || caps.Total != 8 || caps.YoungMales != 1 ||
+		caps.YoungFemales != 2 || !caps.AllowPregnant || !caps.AllowBonded {
+		t.Fatalf("native detailed herd settings: %+v (found %v)", caps, ok)
+	}
+	if rows := g.World().AutoSlaughter; len(rows) != 1 || rows[0] != expected {
+		t.Fatalf("read-only native caps projection: %+v", rows)
+	}
+	if after := g.StateHash(); after != before {
+		t.Fatalf("read-only caps projection changed native state: %x vs %x", before, after)
+	}
+	loaded := saveLoad(t, g)
+	if rows := loaded.World().AutoSlaughter; len(rows) != 1 || rows[0] != expected {
+		t.Fatalf("detailed caps after save: %+v", rows)
+	}
+}
+
+// TestAutoSlaughterV21Migration loads a previous save with the three-cap
+// settings and checks that the new limits remain unlimited on resave.
+func TestAutoSlaughterV21Migration(t *testing.T) {
+	g := New(Config{Seed: 17, Width: 20, Height: 10})
+	applyNow(g, command.Command{Kind: command.SetAutoSlaughter, Name: "goat", X: 2, Y: 3, X2: 1})
+	old := loadAsVersionWith(t, g, 21, func(s *saveState) {
+		caps := s.Wildlife.Herd.Caps["goat"]
+		if caps.Detailed || caps.Males != 2 || caps.Females != 3 || caps.Young != 1 ||
+			caps.Total != 0 || caps.YoungMales != 0 || caps.YoungFemales != 0 {
+			t.Fatalf("unexpected legacy cap wire values: %+v", caps)
+		}
+	})
+	caps, ok := old.wl.Herd.Caps["goat"]
+	if !ok || caps.Detailed || caps.Males != 2 || caps.Females != 3 || caps.Young != 1 ||
+		caps.Total != -1 || caps.YoungMales != -1 || caps.YoungFemales != -1 {
+		t.Fatalf("legacy cap migration: %+v (found %v)", caps, ok)
+	}
+	if view := old.World().AutoSlaughter; len(view) != 1 || view[0].Detailed ||
+		view[0].MaxMales != 2 || view[0].MaxFemales != 3 || view[0].MaxYoung != 1 {
+		t.Fatalf("legacy cap projection after migration: %+v", view)
+	}
+	again, info := saveLoadInfo(t, old)
+	if info.Version != SaveVersion || again.wl.Herd.Caps["goat"] != caps {
+		t.Fatalf("migrated caps did not persist: version=%d got=%+v", info.Version, again.wl.Herd.Caps["goat"])
+	}
+}
+
+// TestHistoricalV21AutoSlaughterMigration loads a real save written by
+// the original v21 writer, before detailed herd limits existed.
+func TestHistoricalV21AutoSlaughterMigration(t *testing.T) {
+	raw, err := os.ReadFile("testdata/historical-v21-autoslaughter.sav")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, info, err := Load(bytes.NewReader(raw))
+	if err != nil || info.Version != 21 {
+		t.Fatalf("historical v21 load: version %d, err %v", info.Version, err)
+	}
+	caps, ok := g.wl.Herd.Caps["goat"]
+	if !ok || caps.Detailed || caps.Males != 2 || caps.Females != 3 || caps.Young != 1 ||
+		caps.Total != -1 || caps.YoungMales != -1 || caps.YoungFemales != -1 {
+		t.Fatalf("historical three-cap settings changed: %+v, found %v", caps, ok)
+	}
+	view := g.World().AutoSlaughter
+	if len(view) != 1 || view[0].Species != "goat" || view[0].Detailed ||
+		view[0].MaxMales != 2 || view[0].MaxFemales != 3 || view[0].MaxYoung != 1 {
+		t.Fatalf("historical read model changed: %+v", view)
+	}
+	saved, upgraded := saveLoadInfo(t, g)
+	if upgraded.Version != SaveVersion || saved.wl.Herd.Caps["goat"] != caps {
+		t.Fatalf("historical save rewrite failed: version %d caps %+v",
+			upgraded.Version, saved.wl.Herd.Caps["goat"])
 	}
 }

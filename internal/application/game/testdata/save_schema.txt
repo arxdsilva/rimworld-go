@@ -3202,9 +3202,15 @@ saveState.Wildlife.Herd rimworld-go/internal/application/game/herd.Settings
 saveState.Wildlife.Herd.Caps map[string]rimworld-go/internal/application/game/herd.Caps
 saveState.Wildlife.Herd.Caps{key} string
 saveState.Wildlife.Herd.Caps{} rimworld-go/internal/application/game/herd.Caps
+saveState.Wildlife.Herd.Caps{}.AllowBonded bool
+saveState.Wildlife.Herd.Caps{}.AllowPregnant bool
+saveState.Wildlife.Herd.Caps{}.Detailed bool
 saveState.Wildlife.Herd.Caps{}.Females int
 saveState.Wildlife.Herd.Caps{}.Males int
+saveState.Wildlife.Herd.Caps{}.Total int
 saveState.Wildlife.Herd.Caps{}.Young int
+saveState.Wildlife.Herd.Caps{}.YoungFemales int
+saveState.Wildlife.Herd.Caps{}.YoungMales int
 saveState.Wildlife.LastHerd uint32
 saveState.Wildlife.LegendaryYear int
 saveState.Wildlife.PopSettle uint64

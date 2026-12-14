@@ -32,8 +32,28 @@ type Settings struct {
 }
 
 // Caps are one species' herd caps (-1: no cap).
+// wiki: Animal husbandry (FOOD-3). The five caps are total, adult male,
+// adult female, young male and young female; the last two flags decide
+// whether pregnancy and bonding exclude a cull candidate.
 type Caps struct {
-	Males, Females, Young int
+	Males, Females, Young      int // legacy adult male/female and combined young caps
+	Detailed                   bool
+	Total                      int
+	YoungMales, YoungFemales   int
+	AllowPregnant, AllowBonded bool
+}
+
+// MigrateLegacyCaps preserves three-cap orders from v1-v21 saves.
+// The five-cap fields were absent in those save versions.
+// original tuning: -1 is the command protocol's unlimited sentinel.
+func (s *Settings) MigrateLegacyCaps() {
+	for species, caps := range s.Caps {
+		if caps.Detailed {
+			continue
+		}
+		caps.Total, caps.YoungMales, caps.YoungFemales = -1, -1, -1
+		s.Caps[species] = caps
+	}
 }
 
 // CheckHour is the hour of the day the auto-slaughter check runs.
@@ -49,8 +69,22 @@ func (au *Auto) Apply(c command.Command) {
 	if _, ok := animal.ParseSpecies(c.Name); !ok || au.s == nil {
 		return
 	}
+	// original tuning: mode 0 keeps the old command wire contract;
+	// mode 1 carries the separate five caps and two exemption switches.
+	if c.Mode > 1 {
+		return
+	}
 	cp := Caps{Males: max(c.X, -1), Females: max(c.Y, -1), Young: max(c.X2, -1)}
-	if cp == (Caps{-1, -1, -1}) {
+	if c.Mode == 1 {
+		cp = Caps{
+			Males: max(c.X, -1), Females: max(c.Y, -1), Young: -1,
+			Detailed: true, Total: max(c.Count, -1),
+			YoungMales: max(c.X2, -1), YoungFemales: max(c.Y2, -1),
+			AllowPregnant: c.Enabled, AllowBonded: c.Queue,
+		}
+	}
+	if cp.Males < 0 && cp.Females < 0 &&
+		(!cp.Detailed && cp.Young < 0 || cp.Detailed && cp.Total < 0 && cp.YoungMales < 0 && cp.YoungFemales < 0) {
 		delete(au.s.Caps, c.Name)
 		return
 	}
@@ -100,6 +134,13 @@ func (au *Auto) Check() int {
 
 // cull marks the surplus of species s over caps c and returns how many.
 func (au *Auto) cull(s animal.Species, c Caps) int {
+	if c.Detailed {
+		return au.cullDetailed(s, c)
+	}
+	return au.cullLegacy(s, c)
+}
+
+func (au *Auto) cullLegacy(s animal.Species, c Caps) int {
 	h := au.h
 	now := h.Now()
 	var counts [3]int
@@ -173,3 +214,65 @@ func age(a animal.State, now uint64) uint64 {
 	}
 	return now - a.Born
 }
+
+// cullDetailed applies the five independently enforced population caps.
+// wiki: Animal husbandry (FOOD-3).
+// One mark reduces the total and its particular sex/age category;
+// selecting the eldest eligible candidate prevents duplicate culling when
+// more than one cap is exceeded.
+func (au *Auto) cullDetailed(s animal.Species, c Caps) int {
+	h := au.h
+	now := h.Now()
+	limits := [5]int{c.Total, c.Males, c.Females, c.YoungMales, c.YoungFemales}
+	var counts [5]int
+	type candidate struct {
+		id       entity.EntityID
+		category int
+	}
+	var eligible []candidate
+	for _, id := range h.AnimalIDs() {
+		a, ok := h.Animal(id)
+		if !ok || a.Species != s || !a.Tame || a.Designated || a.Dead() {
+			continue
+		}
+		category := 1
+		switch {
+		case !grown(h, a, now) && a.Female:
+			category = 4
+		case !grown(h, a, now):
+			category = 3
+		case a.Female:
+			category = 2
+		}
+		counts[0]++
+		counts[category]++
+		if (a.Pregnant == 0 || c.AllowPregnant) && (a.Bond == 0 || c.AllowBonded) {
+			eligible = append(eligible, candidate{id: id, category: category})
+		}
+	}
+	slices.SortStableFunc(eligible, func(a, b candidate) int { return au.older(a.id, b.id) })
+	marked, x, y := 0, 0, 0
+	for _, a := range eligible {
+		if !overCap(counts[0], limits[0]) && !overCap(counts[a.category], limits[a.category]) {
+			continue
+		}
+		state, ok := h.Animal(a.id)
+		if !ok || state.Designated {
+			continue
+		}
+		state.Designated = true
+		h.SetAnimal(a.id, state)
+		counts[0]--
+		counts[a.category]--
+		marked++
+		if marked == 1 {
+			x, y, _ = h.Pos(a.id)
+		}
+	}
+	if marked > 0 {
+		h.Message(x, y, "Auto-slaughter (%s): %d marked for slaughter.", s.Label(), marked)
+	}
+	return marked
+}
+
+func overCap(count, limit int) bool { return limit >= 0 && count > limit }

@@ -113,3 +113,12 @@ Atomic final bill input admission · 2026-11-25 · this commit
 - Changed: the common final physical ingredient validation rejects a live forbidden laid stack before any deletion or product creation; ordinary job terminal cleanup handles reserved and carried sibling loads.
 - Boxes: vanilla **Ingredient filters** [x] annotated; final forbidden-ingredient regression.
 - Open: none within this regression scope.
+
+## FOOD-3-five-cap-auto-slaughter
+Animal population caps and legacy save admission · 2026-12-14 · local PR preparation
+- Changed: per-species culling accepts total, adult male/female and young male/female limits; bonded and pregnant protections are explicit opt-ins. Existing three-limit orders remain the default.
+- Decisions: the five categories and protection choices are public wiki: Animal husbandry (FOOD-3) behavior; the command wire mode and -1 unlimited marker are original tuning. Every marked animal reduces the total and its own age/sex counter once. Daily checks and existing no-repeat guards preserve the no-flap invariant.
+- Save: v22 adds six persisted fields; older v1-v21 saves migrate unconfigured limits to unlimited, retaining the prior three limits. A genuine v21 save produced by the original writer, together with round-trip tests and the regenerated save schema, documents compatibility.
+- UI: the existing wildlife read model now exposes all limits; editable five-limit controls are deferred to a separate UI-scoped change to keep this Core PR small.
+- Boxes: FOOD-3 auto-slaughter partial extension (generic Core command, state and read model complete; detailed client UI remains open). Related original issue/PR: FOOD-3 / prior merged PR #409; open PRs #564 and #571 cover index and performance validation respectively, with no shared change files.
+- Open: a separate user-facing detailed-cap editor; the pending feeding/gestation and animal-index product patches need independent upstream ports and are outside this PR.
