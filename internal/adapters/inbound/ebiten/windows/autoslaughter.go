@@ -87,6 +87,18 @@ func StepCap(v int, up bool) (int, bool) {
 	return v - 1, v > -1
 }
 
+// The detailed editor displays both young-sex caps in the combined-young
+// column. A dash means unlimited; the order is male/female.
+func detailedYoungSummary(males, females int) string {
+	cap := func(v int) string {
+		if v < 0 {
+			return "-"
+		}
+		return strconv.Itoa(v)
+	}
+	return cap(males) + "/" + cap(females)
+}
+
 // OpenAutoSlaughter opens the auto-slaughter window.
 func (w Animals) OpenAutoSlaughter() {
 	if !w.live() {
@@ -133,7 +145,9 @@ func (w Animals) autoBody(body gfx.Rect) {
 		for f := 0; f < 3; f++ {
 			x := cells[1+f].R.X
 			text := w.sh.T("none")
-			if row.caps[f] >= 0 {
+			if row.detailed && f == 2 {
+				text = detailedYoungSummary(row.settings.MaxYoungMales, row.settings.MaxYoungFemales)
+			} else if row.caps[f] >= 0 {
 				text = fmt.Sprint(row.caps[f])
 			}
 			for j, up := range []bool{false, true} {
