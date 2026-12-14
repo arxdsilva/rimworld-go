@@ -48,7 +48,9 @@ func AutoSlaughterStepID(species string, field int, up bool) string {
 // autoRow is one species line.
 type autoRow struct {
 	species, label string
-	caps           [3]int // males, females, young; -1 none
+	caps           [3]int // males, females, combined young; -1 none
+	detailed       bool
+	settings       game.AutoSlaughterView
 }
 
 // AutoRows are the tame species and the capped ones, by label.
@@ -66,6 +68,8 @@ func AutoRows(tame []game.AnimalView, caps []game.AutoSlaughterView) []autoRow {
 			by[c.Species] = r
 		}
 		r.caps = [3]int{c.MaxMales, c.MaxFemales, c.MaxYoung}
+		r.detailed = c.Detailed
+		r.settings = c
 	}
 	out := make([]autoRow, 0, len(by))
 	for _, r := range by {
@@ -119,7 +123,13 @@ func (w Animals) autoBody(body gfx.Rect) {
 		}
 		cells := autoCells(buf[:0], area.View)
 		sp := autoCell(cells, autoSpecies)
-		w.kit().Label(sp.X, y+5, gfx.Ellipsize(row.label, gfx.Body, float64(sp.W)), gfx.Body)
+		w.kit().Label(sp.X, y+5, gfx.Ellipsize(row.label, gfx.Body, float64(sp.W)-32), gfx.Body)
+		if w.kit().Button(AutoSlaughterDetailsID(row.species),
+			gfx.Rect{X: sp.Right() - 28, Y: y, W: 24, H: 24}, "…",
+			uikit.BtnOpts{Tip: w.sh.T("Detailed herd limits")}) {
+			w.autoOpenDetails(row.species)
+			return
+		}
 		for f := 0; f < 3; f++ {
 			x := cells[1+f].R.X
 			text := w.sh.T("none")
@@ -130,7 +140,7 @@ func (w Animals) autoBody(body gfx.Rect) {
 				nv, ok := StepCap(row.caps[f], up)
 				bx := x + float32(j)*(autoCellW-26)
 				if w.kit().Button(AutoSlaughterStepID(row.species, f, up), gfx.Rect{X: bx, Y: y, W: 24, H: 24}, map[bool]string{false: "-", true: "+"}[up],
-					uikit.BtnOpts{Disabled: !ok, Reason: w.sh.T("limit")}) {
+					uikit.BtnOpts{Disabled: !ok || row.detailed, Reason: w.sh.T("Use detailed herd limits")}) {
 					c := row.caps
 					c[f] = nv
 					w.sh.Enqueue(command.Command{Kind: command.SetAutoSlaughter, Name: row.species, X: c[0], Y: c[1], X2: c[2]})
