@@ -17,7 +17,8 @@ import (
 
 // The auto-slaughter window (FOOD-5, MAIN_UI_SCREENS Animals): each tame
 // species with a cap on adult males, adult females and young. A cap steps
-// from none (-1) through 0..30; the surplus is slaughtered once a day. It
+// from none (-1) through 0..30 for legacy caps (original tuning);
+// detailed caps use the separate editor. It
 // reads WorldView.AutoSlaughter and sends SetAutoSlaughter.
 
 const (
@@ -110,6 +111,7 @@ func (w Animals) OpenAutoSlaughter() {
 	})
 }
 
+// original tuning: row, button and label geometry for the auto-slaughter list.
 func (w Animals) autoBody(body gfx.Rect) {
 	hs := gfx.WithColor(gfx.Label, uikit.Heading)
 	var buf [autoColN]uikit.TableCell

@@ -12,7 +12,7 @@ import (
 	"rimworld-go/internal/domain/sim/entity"
 )
 
-// Auto-slaughter (FOOD-3, wiki: Animal husbandry): per species the player
+// Auto-slaughter (wiki: Animal husbandry (FOOD-3)): per species the player
 // caps the tame herd by age and sex; once a day
 // (CheckHour) each class over its cap has its surplus marked for
 // slaughter, oldest first, with optional bonded and pregnant protections. Marked animals no longer count, and a mark is never
@@ -56,6 +56,7 @@ func (s *Settings) MigrateLegacyCaps() {
 }
 
 // CheckHour is the hour of the day the auto-slaughter check runs.
+// original tuning: retain the existing daily check at 07:00.
 const CheckHour = 7
 
 // CheckTick reports tick now as the day's check tick.

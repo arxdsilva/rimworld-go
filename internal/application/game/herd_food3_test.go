@@ -470,3 +470,34 @@ func TestDetailedAutoSlaughterDailyHandlerAndReload(t *testing.T) {
 		}
 	}
 }
+
+// original tuning: legacy per-map policy fixture.
+func TestAutoSlaughterV21CapsMigrateOnEveryMap(t *testing.T) {
+	g, _, _, _, _, _ := twoMaps(t)
+	for _, m := range g.maps {
+		g.mapState = m
+		applyNow(g, command.Command{Kind: command.SetAutoSlaughter, Map: m.id, MapSet: true, Name: "cow", X: 2, Y: 3, X2: 1})
+	}
+	for _, m := range g.maps {
+		if len(m.wl.Herd.Caps) != 1 {
+			t.Fatalf("map %d test setup did not apply both policies", m.id)
+		}
+	}
+	g.mapState = g.view
+	info, state := animalSaveState(t, g)
+	info.Version = 21
+	h, err := loadAnimalStateFile(t, info, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := herd.Caps{Males: 2, Females: 3, Young: 1, Total: -1, YoungMales: -1, YoungFemales: -1}
+	for _, m := range h.maps {
+		if m.wl.Herd.Caps["cow"] != legacy {
+			t.Fatalf("map %d migrated caps incorrectly: %+v", m.id, m.wl.Herd.Caps)
+		}
+	}
+	reloaded := saveLoad(t, h)
+	if reloaded.StateHash() != h.StateHash() {
+		t.Fatal("migrated two-map state changed on v22 reload")
+	}
+}
