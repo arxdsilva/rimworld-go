@@ -282,7 +282,11 @@ func (g *Game) pruneBursts(now uint64) {
 // fillWildlifeView copies the recent bursts into the view.
 func (g *Game) fillWildlifeView(w *WorldView) {
 	g.herdOf().Auto.Each(func(k string, c herd.Caps) { // FOOD-3: auto-slaughter caps
-		w.AutoSlaughter = append(w.AutoSlaughter, AutoSlaughterView{Species: k, MaxMales: c.Males, MaxFemales: c.Females, MaxYoung: c.Young})
+		w.AutoSlaughter = append(w.AutoSlaughter, AutoSlaughterView{
+			Species: k, MaxMales: c.Males, MaxFemales: c.Females, MaxYoung: c.Young,
+			Detailed: c.Detailed, MaxTotal: c.Total, MaxYoungMales: c.YoungMales, MaxYoungFemales: c.YoungFemales,
+			AllowPregnant: c.AllowPregnant, AllowBonded: c.AllowBonded,
+		})
 	})
 	if len(g.wl.Bursts) == 0 {
 		return

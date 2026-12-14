@@ -321,7 +321,7 @@ func TestAutoSlaughterOldestFirstNoFlap(t *testing.T) {
 	hd.Auto.Apply(command.Command{Name: "nobody", X: 1})
 	var keys []string
 	hd.Auto.Each(func(k string, c Caps) { keys = append(keys, k) })
-	if len(keys) != 1 || s.Caps["goat"] != (Caps{-1, 2, 0}) {
+	if len(keys) != 1 || s.Caps["goat"] != (Caps{Males: -1, Females: 2, Young: 0}) {
 		t.Fatalf("caps %v", s.Caps)
 	}
 	if n := hd.Auto.Check(); n != 4 {

@@ -718,6 +718,11 @@ type Command struct {
 	Index   int   // bill index for SetBill/RemoveBill
 	Mode    uint8 // recipe.Mode for AddBill/SetBill
 	Count   int   // bill target for AddBill/SetBill
+	// SetAutoSlaughter Mode 0 retains the legacy caps X adult males, Y
+	// adult females, X2 combined young. Mode 1 sets five population caps:
+	// wiki: Animal husbandry (FOOD-3).
+	// Count total, X/Y adult males/females, X2/Y2 young males/females;
+	// Enabled allows pregnant, Queue allows bonded. -1 means no limit.
 	// Queue adds a MovePawn/Prioritize order behind the pawn's current
 	// order instead of replacing it.
 	Queue bool

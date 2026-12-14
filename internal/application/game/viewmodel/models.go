@@ -540,6 +540,9 @@ type FoodPolicyView struct {
 
 // AutoSlaughterView is one species' herd caps (-1: none).
 type AutoSlaughterView struct {
-	Species                        string
-	MaxMales, MaxFemales, MaxYoung int
+	Species                                  string
+	MaxMales, MaxFemales, MaxYoung           int
+	Detailed                                 bool
+	MaxTotal, MaxYoungMales, MaxYoungFemales int
+	AllowPregnant, AllowBonded               bool
 }

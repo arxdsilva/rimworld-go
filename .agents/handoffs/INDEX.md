@@ -199,6 +199,7 @@ One row per handoff section. Open the ledger at `#<lowercased ID>`. A new task a
 | FOOD-1-nutrition-and-hunger | Nutrition and hunger at RimWorld fidelity | 2026-10-30 | [FOOD.md](FOOD.md#food-1-nutrition-and-hunger) |
 | FOOD-2-growing | Growing at RimWorld fidelity | 2026-10-30 | [FOOD.md](FOOD.md#food-2-growing) |
 | FOOD-3-animals-butchering | Animals, butchering and hunting at RimWorld fidelity | 2026-10-30 | [FOOD.md](FOOD.md#food-3-animals-butchering) |
+| FOOD-3-five-cap-auto-slaughter | Animal population caps and legacy save admission | 2026-12-14 | [FOOD.md](FOOD.md#food-3-five-cap-auto-slaughter) |
 | FOOD-4-cooking-eating | Cooking, preservation and eating | 2026-10-31 | [FOOD.md](FOOD.md#food-4-cooking-eating) |
 | FOOD-5-food-ui | Food UI | 2026-10-31 | [FOOD.md](FOOD.md#food-5-food-ui) |
 | FOOD-6-close-out | FOOD close-out | 2026-10-31 | [FOOD.md](FOOD.md#food-6-close-out) |
