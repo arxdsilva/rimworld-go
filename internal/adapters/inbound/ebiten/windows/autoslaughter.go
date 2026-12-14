@@ -24,7 +24,7 @@ const (
 	AutoSlaughterBtnID   = "animals.autoslaughter"
 	AutoSlaughterModalID = "colony.autoslaughter"
 	autoW, autoH         = 520, 400
-	autoRowH             = 30
+	autoRowH             = 52 // original tuning: room for detailed policy summaries
 	autoCapMax           = 30
 	autoNameW            = 150
 	autoCellW            = 110
@@ -114,10 +114,11 @@ func (w Animals) autoBody(body gfx.Rect) {
 	hs := gfx.WithColor(gfx.Label, uikit.Heading)
 	var buf [autoColN]uikit.TableCell
 	list := autoListRect(body)
+	list.H = max(0, list.H-32) // original tuning: navigation below the list
 	for _, h := range autoColumns(w.sh) {
 		w.kit().Label(autoCell(autoCells(buf[:0], list), h.ID).X, body.Y, h.Title, hs)
 	}
-	if w.kit().Button("autoslaughter.back", gfx.Rect{X: body.Right() - 90, Y: body.Y - 2, W: 90, H: 24}, w.sh.T("Animals"), uikit.BtnOpts{Tip: w.sh.T("Back to the Animals window.")}) {
+	if w.kit().Button("autoslaughter.back", gfx.Rect{X: body.Right() - 90, Y: body.Bottom() - 24, W: 90, H: 24}, w.sh.T("Animals"), uikit.BtnOpts{Tip: w.sh.T("Back to the Animals window.")}) {
 		w.CloseQuietly()
 		w.Show("animals")
 		return
@@ -160,7 +161,22 @@ func (w Animals) autoBody(body gfx.Rect) {
 					w.sh.Enqueue(command.Command{Kind: command.SetAutoSlaughter, Name: row.species, X: c[0], Y: c[1], X2: c[2]})
 				}
 			}
-			w.kit().Label(x+28, y+5, text, gfx.Body)
+			w.kit().Label(x+28, y+5, uikit.FitText(text, gfx.Body, autoCellW-56), gfx.Body)
+			if row.detailed {
+				w.kit().Tip(AutoSlaughterStepID(row.species, f, true)+".value", gfx.Rect{X: x + 28, Y: y, W: autoCellW - 56, H: 24}, text)
+			}
+		}
+		if row.detailed {
+			allow := func(v bool) string {
+				if v {
+					return w.sh.T("On")
+				}
+				return w.sh.T("Off")
+			}
+			total := autoCapText(w.sh, row.settings.MaxTotal)
+			summary := w.sh.Tf("Total: %s    Allow pregnant: %s    Allow bonded: %s", total, allow(row.settings.AllowPregnant), allow(row.settings.AllowBonded))
+			w.kit().Label(sp.X, y+29, gfx.Ellipsize(summary, gfx.Body, float64(area.View.W)), uikit.DimText())
+			w.kit().Tip(AutoSlaughterDetailsID(row.species)+".summary", gfx.Rect{X: sp.X, Y: y + 27, W: area.View.W, H: 20}, summary)
 		}
 	}
 }

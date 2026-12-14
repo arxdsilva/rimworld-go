@@ -393,3 +393,80 @@ func TestHistoricalV21AutoSlaughterMigration(t *testing.T) {
 			upgraded.Version, saved.wl.Herd.Caps["goat"])
 	}
 }
+
+// original tuning: a mixed herd with one bonded survivor exercises the
+// daily check, queued slaughter, save/load, and the next day's stability.
+func TestDetailedAutoSlaughterDailyHandlerAndReload(t *testing.T) {
+	t.Parallel()
+	g := New(Config{Seed: 71, Width: 40, Height: 16})
+	bareGround(g)
+	ada, err := g.SpawnNamedPawn(4, 8, "Ada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	onlyWork(g, ada, work.Handle)
+	old := spawnSexed(t, g, "labrador", 12, 8, false, true, "Old")
+	youngAdult := spawnSexed(t, g, "labrador", 15, 8, false, true, "Adult")
+	bonded := spawnSexed(t, g, "labrador", 18, 8, true, true, "Bonded")
+	pup := spawnSexed(t, g, "labrador", 21, 8, false, true, "Pup")
+	now := uint64(g.clock.Now())
+	adultDays := uint64(animal.LifeOf(animal.Labrador).AdultDays)
+	for i, id := range []entity.EntityID{youngAdult, bonded, old} {
+		setAnimal(g, id, func(a *animal.State) { a.Born = animal.BornAt(now, (adultDays+10+uint64(i)*10)*clock.TicksPerDay) })
+	}
+	setAnimal(g, bonded, func(a *animal.State) { a.Bond = uint64(ada) })
+	setAnimal(g, pup, func(a *animal.State) { a.Born = animal.BornAt(now, clock.TicksPerDay) })
+	applyNow(g, command.Command{Kind: command.SetAutoSlaughter, Name: "labrador", Mode: 1, Count: 2, X: 1, Y: 0, X2: 0, Y2: -1})
+	for id, category := range map[entity.EntityID]int{old: 1, youngAdult: 1, bonded: 2, pup: 3} {
+		v := viewOf(g, id)
+		if int(v.CullCategory) != category || v.Designated {
+			t.Fatalf("herd projection for %d: %+v", id, v)
+		}
+	}
+	nextCheck := func(g *Game) {
+		now := uint64(g.clock.Now())
+		at := now/clock.TicksPerDay*clock.TicksPerDay + herd.CheckHour*clock.TicksPerHour
+		if at < now {
+			at += clock.TicksPerDay
+		}
+		advance(g, at)
+		g.Step(1)
+	}
+	nextCheck(g)
+	for id, want := range map[entity.EntityID]bool{old: true, youngAdult: false, bonded: false, pup: true} {
+		if got := viewOf(g, id).Designated; got != want {
+			t.Fatalf("daily mark for %d: %v, want %v", id, got, want)
+		}
+	}
+	g = saveLoad(t, g)
+	if rows := g.World().AutoSlaughter; len(rows) != 1 || !rows[0].Detailed || rows[0].MaxTotal != 2 || rows[0].MaxFemales != 0 || rows[0].MaxYoungMales != 0 {
+		t.Fatalf("reloaded herd caps: %+v", rows)
+	}
+	for _, id := range []entity.EntityID{old, pup} {
+		if !viewOf(g, id).Designated {
+			t.Fatalf("pending mark for %d lost on reload", id)
+		}
+	}
+	worked := map[entity.EntityID]bool{}
+	for i := 0; i < 400 && (animalAlive(g, old) || animalAlive(g, pup)); i++ {
+		g.Step(10)
+		g.SetNeeds(ada, needs.Full, needs.Full)
+		if j, ok := g.jobs.Get(ada); ok && j.Kind == job.Slaughter {
+			worked[j.Target] = true
+		}
+		for _, id := range []entity.EntityID{old, youngAdult, bonded, pup} {
+			if animalAlive(g, id) {
+				keepFed(g, id)
+			}
+		}
+	}
+	if animalAlive(g, old) || animalAlive(g, pup) || !worked[old] || !worked[pup] || !animalAlive(g, youngAdult) || !animalAlive(g, bonded) {
+		t.Fatalf("handler did not cull the selected animals: jobs=%v", worked)
+	}
+	nextCheck(g)
+	for _, id := range []entity.EntityID{youngAdult, bonded} {
+		if !animalAlive(g, id) || viewOf(g, id).Designated {
+			t.Fatalf("stable or protected animal %d was marked on the next day", id)
+		}
+	}
+}

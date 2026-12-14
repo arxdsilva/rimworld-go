@@ -6,6 +6,8 @@ package windows
 import (
 	"math"
 	"testing"
+
+	"rimworld-go/internal/application/game"
 )
 
 func TestDetailedCapStepperBeyondLegacyRange(t *testing.T) {
@@ -22,10 +24,19 @@ func TestDetailedCapStepperBeyondLegacyRange(t *testing.T) {
 		{math.MaxInt, true, math.MaxInt, false},
 		{-1, false, -1, false},
 	} {
-		got, ok := stepDetailedCap(test.value, test.up)
+		got, ok := stepDetailedCap(test.value, test.up, 1)
 		if ok != test.ok || got != test.want {
 			t.Errorf("stepDetailedCap(%d, %v) = %d, %v; want %d, %v", test.value, test.up, got, ok, test.want, test.ok)
 		}
+	}
+	if got, ok := stepDetailedCap(40, true, 100); !ok || got != 140 {
+		t.Fatalf("bulk increase: %d, %v", got, ok)
+	}
+	if got, ok := stepDetailedCap(math.MaxInt-1, true, 1000); !ok || got != math.MaxInt {
+		t.Fatalf("bulk overflow: %d, %v", got, ok)
+	}
+	if got, ok := stepDetailedCap(40, false, 100); !ok || got != -1 {
+		t.Fatalf("bulk decrease: %d, %v", got, ok)
 	}
 	if got, ok := StepCap(30, true); ok || got != 31 {
 		t.Fatalf("legacy cap boundary changed: %d, %v", got, ok)
@@ -45,5 +56,48 @@ func TestDetailedYoungSummary(t *testing.T) {
 		if got := detailedYoungSummary(test.males, test.females); got != test.want {
 			t.Errorf("young male/female caps = %q, want %q", got, test.want)
 		}
+	}
+}
+
+// original tuning: three unmarked young of each sex, two protected females,
+// one already marked male. The suggested split must leave room for the
+// protected females and preserve the former combined limit.
+func TestAutoSlaughterDraftAndPreview(t *testing.T) {
+	animals := []game.AnimalView{
+		{Species: "goat", CullCategory: 3},
+		{Species: "goat", CullCategory: 3},
+		{Species: "goat", CullCategory: 3},
+		{Species: "goat", CullCategory: 4, BondID: 1},
+		{Species: "goat", CullCategory: 4, BondID: 2, Pregnant: true},
+		{Species: "goat", CullCategory: 4},
+		{Species: "goat", CullCategory: 3, Designated: true},
+		{Species: "goat"}, // wild or no longer live
+		{Species: "cow", CullCategory: 3},
+	}
+	row := autoRow{species: "goat", caps: [3]int{-1, -1, 3}}
+	c := autoDraft(row, animals)
+	if c.MaxTotal != 7 || c.MaxYoungMales != 1 || c.MaxYoungFemales != 2 {
+		t.Fatalf("conversion defaults: %+v", c)
+	}
+	p := autoPopulation(animals, "goat", c)
+	if p.Counts != ([5]int{6, 0, 0, 3, 3}) || p.Eligible != ([5]int{4, 0, 0, 3, 1}) || p.Marked != 1 {
+		t.Fatalf("population: %+v", p)
+	}
+	if plan := p.Plan(autoDetailedCaps(c)); plan != ([5]int{0, 0, 0, 2, 1}) {
+		t.Fatalf("legacy limit preview: %v", plan)
+	}
+	c.MaxTotal, c.MaxYoungMales, c.MaxYoungFemales = 0, -1, -1
+	if plan := p.Plan(autoDetailedCaps(c)); plan != ([5]int{4, 0, 0, 0, 0}) {
+		t.Fatalf("protected total-only preview: %v", plan)
+	}
+	c.AllowBonded = true
+	p = autoPopulation(animals, "goat", c)
+	if plan := p.Plan(autoDetailedCaps(c)); plan != ([5]int{5, 0, 0, 0, 0}) {
+		t.Fatalf("bond allowance must keep pregnancy protection: %v", plan)
+	}
+	c.AllowPregnant = true
+	p = autoPopulation(animals, "goat", c)
+	if plan := p.Plan(autoDetailedCaps(c)); plan != ([5]int{6, 0, 0, 0, 0}) {
+		t.Fatalf("both allowances preview: %v", plan)
 	}
 }
