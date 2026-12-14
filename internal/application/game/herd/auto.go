@@ -217,9 +217,8 @@ func age(a animal.State, now uint64) uint64 {
 
 // cullDetailed applies the five independently enforced population caps.
 // wiki: Animal husbandry (FOOD-3).
-// One mark reduces the total and its particular sex/age category;
-// selecting the eldest eligible candidate prevents duplicate culling when
-// more than one cap is exceeded.
+// One mark reduces the total and its sex/age category. Category surpluses
+// are handled before the remaining total surplus, oldest eligible first.
 func (au *Auto) cullDetailed(s animal.Species, c Caps) int {
 	h := au.h
 	now := h.Now()
@@ -252,13 +251,10 @@ func (au *Auto) cullDetailed(s animal.Species, c Caps) int {
 	}
 	slices.SortStableFunc(eligible, func(a, b candidate) int { return au.older(a.id, b.id) })
 	marked, x, y := 0, 0, 0
-	for _, a := range eligible {
-		if !overCap(counts[0], limits[0]) && !overCap(counts[a.category], limits[a.category]) {
-			continue
-		}
+	mark := func(a candidate) {
 		state, ok := h.Animal(a.id)
 		if !ok || state.Designated {
-			continue
+			return
 		}
 		state.Designated = true
 		h.SetAnimal(a.id, state)
@@ -268,6 +264,22 @@ func (au *Auto) cullDetailed(s animal.Species, c Caps) int {
 		if marked == 1 {
 			x, y, _ = h.Pos(a.id)
 		}
+	}
+	// original tuning: resolve category shortfalls before the total cap.
+	// Satisfying these caps first also reduces the total without marking
+	// older animals from categories that are already within their limits.
+	for _, a := range eligible {
+		if overCap(counts[a.category], limits[a.category]) {
+			mark(a)
+		}
+	}
+	// If the total is still over its cap, use the oldest remaining
+	// candidates without marking an animal twice.
+	for _, a := range eligible {
+		if !overCap(counts[0], limits[0]) {
+			break
+		}
+		mark(a)
 	}
 	if marked > 0 {
 		h.Message(x, y, "Auto-slaughter (%s): %d marked for slaughter.", s.Label(), marked)
