@@ -4,6 +4,7 @@
 package windows
 
 import (
+	"math"
 	"strconv"
 
 	"rimworld-go/internal/adapters/inbound/ebiten/gfx"
@@ -28,6 +29,20 @@ func AutoSlaughterDetailStepID(species string, field int, up bool) string {
 
 func autoDetailedCaps(c game.AutoSlaughterView) [5]int {
 	return [5]int{c.MaxTotal, c.MaxMales, c.MaxFemales, c.MaxYoungMales, c.MaxYoungFemales}
+}
+
+// The detailed editor accepts herd sizes above the legacy table's cap.
+func stepDetailedCap(v int, up bool) (int, bool) {
+	if up {
+		if v >= math.MaxInt {
+			return v, false
+		}
+		return v + 1, true
+	}
+	if v <= -1 {
+		return v, false
+	}
+	return v - 1, true
 }
 
 func autoDetailedCommand(species string, c game.AutoSlaughterView) command.Command {
@@ -72,8 +87,10 @@ func (w Animals) autoDetailBody(body gfx.Rect, species string) {
 		w.kit().Label(body.X, body.Y+56,
 			w.sh.T("Start detailed limits with a cap equal to today's herd size."), gfx.Body)
 		blocked := selected.caps[2] >= 0
-		w.kit().Label(body.X, body.Y+85,
-			w.sh.T("Clear the combined young limit first to keep its existing protection."), uikit.DimText())
+		if blocked {
+			w.kit().Label(body.X, body.Y+85,
+				w.sh.T("Clear the combined young limit first to keep its existing protection."), uikit.DimText())
+		}
 		if w.kit().Button(AutoSlaughterDetailStepID(species, 0, true),
 			gfx.Rect{X: body.X, Y: body.Y + 126, W: 290, H: 28},
 			w.sh.T("Start detailed limits at current herd size"),
@@ -110,7 +127,7 @@ func (w Animals) autoDetailBody(body gfx.Rect, species string) {
 		}
 		w.kit().Label(body.X+326, y+5, value, gfx.Body)
 		for j, up := range []bool{false, true} {
-			next, ok := StepCap(limits[field], up)
+			next, ok := stepDetailedCap(limits[field], up)
 			buttonLabel := "-"
 			if up {
 				buttonLabel = "+"

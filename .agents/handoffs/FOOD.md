@@ -122,3 +122,12 @@ Animal population caps and legacy save admission · 2026-12-14 · local PR prepa
 - UI: the existing wildlife read model now exposes all limits; editable five-limit controls are deferred to a separate UI-scoped change to keep this Core PR small.
 - Boxes: FOOD-3 auto-slaughter partial extension (generic Core command, state and read model complete; detailed client UI remains open). Related original issue/PR: FOOD-3 / prior merged PR #409; open PRs #564 and #571 cover index and performance validation respectively, with no shared change files.
 - Open: a separate user-facing detailed-cap editor; the pending feeding/gestation and animal-index product patches need independent upstream ports and are outside this PR.
+
+## FOOD-3-detailed-auto-slaughter-editor
+Detailed animal population editor · 2026-12-14 · local stacked PR candidate
+- Changed: a per-species detailed editor reads five independent herd limits and pregnancy/bonding controls through the existing World read model; every edit uses SetAutoSlaughter Mode 1.
+- Decisions: legacy three-cap steppers remain visible but disabled while detailed mode is active. Conversion preserves existing adult caps and requires explicit removal of a combined-young cap; the initial total matches the current tame herd size. Numeric layout and stepping are original tuning; detailed stepping has no 30-animal cap.
+- UI: the table summarises detailed young male/female limits as M/F; the editor displays and changes the total. The UI keeps no second copy of the settings.
+- Save: no extra persisted fields; requires the preceding FOOD-3 Core v22 migration and command implementation.
+- Boxes: FOOD-3 detailed cap editor [x] after the native Core change; native app UI click regression and legacy-cap protection remain in scope.
+- Open: upstream review after the Core PR; the separate Korean locale PR supplies translations for the detailed editor.

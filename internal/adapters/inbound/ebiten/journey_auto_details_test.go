@@ -98,3 +98,29 @@ func TestJourneyAutoSlaughterLegacyYoungCapBlocksConversion(t *testing.T) {
 		t.Fatalf("blocked conversion emitted a command: %+v", j.cmds[before:])
 	}
 }
+
+// The detailed controls must still step after a herd has passed the
+// legacy editor's 30-animal limit.
+// original tuning: 40/41 checks the previously unreachable boundary.
+func TestJourneyAutoSlaughterDetailedCapAboveLegacyMaximum(t *testing.T) {
+	j := newJourney(t, jPawns([2]int{8, 4}))
+	id, err := j.g.SpawnAnimal("chicken", 12, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j.g.TameAnimal(id, "Hen")
+	j.g.Apply(command.Command{
+		Kind: command.SetAutoSlaughter, Name: "chicken", Mode: 1,
+		Count: 40, X: -1, Y: -1, X2: -1, Y2: -1,
+	})
+	j.tick(1)
+	j.update(2)
+	j.key("F4", 0)
+	j.clickID(windows.AutoSlaughterBtnID)
+	j.clickID(windows.AutoSlaughterDetailsID("chicken"))
+	j.clickID(windows.AutoSlaughterDetailStepID("chicken", 0, true))
+	c, ok := j.lastCmd(command.SetAutoSlaughter)
+	if !ok || c.Mode != 1 || c.Count != 41 || c.X != -1 || c.Y != -1 {
+		t.Fatalf("detailed limit could not increase past 30: %+v", c)
+	}
+}
