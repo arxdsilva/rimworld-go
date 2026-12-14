@@ -131,3 +131,12 @@ Detailed animal population editor · 2026-12-14 · local stacked PR candidate
 - Save: no extra persisted fields; requires the preceding FOOD-3 Core v22 migration and command implementation.
 - Boxes: FOOD-3 detailed cap editor [x] after the native Core change; native app UI click regression and legacy-cap protection remain in scope.
 - Open: upstream review after the Core PR; the separate Korean locale PR supplies translations for the detailed editor.
+
+## FOOD-3-auto-slaughter-policy-review
+Reviewable herd policy and live culling preview · 2026-12-14 · this commit
+- Changed: the editor stages five caps and both protections, then submits one typed command on Apply; Cancel discards the draft. An unlimited detailed policy retains its mode and protections until explicitly removed.
+- Changed: legacy combined-young limits are proposed as separate caps with the same sum, allowing room for protected animals; the draft is reviewable before conversion.
+- UI: the list exposes the total and protection flags; the scrollable editor shows unmarked counts, existing marks, protected animals and additional marks at the next check. Modifier steps reuse the existing quantity policy.
+- Decisions: original tuning for conversion defaults, atomic edits and presentation. Preview and daily marking share the category-first count plan; marked animals count only as already designated. No new persistent fields or save version.
+- Boxes: FOOD-3 auto-slaughter and FOOD-5 Animals UI existing completed scope strengthened; no additional spec-backlog item claimed.
+- Open: upstream review and hosted CI.

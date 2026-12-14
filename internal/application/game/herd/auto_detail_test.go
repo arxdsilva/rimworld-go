@@ -76,8 +76,15 @@ func TestDetailedAutoSlaughterYoungSexCapsAndProtections(t *testing.T) {
 	}
 	cmd.Count, cmd.Y = -1, -1
 	h.Auto.Apply(cmd)
+	if caps, ok := h.Auto.s.Caps["goat"]; !ok || !caps.Detailed || !caps.AllowPregnant || !caps.AllowBonded || caps.Total != -1 || caps.Males != -1 || caps.Females != -1 || caps.YoungMales != -1 || caps.YoungFemales != -1 {
+		t.Fatalf("unlimited detailed settings lost: %+v", h.Auto.s.Caps)
+	}
+	if n := h.Auto.Check(); n != 0 {
+		t.Fatalf("unlimited detailed settings marked %d animals", n)
+	}
+	h.Auto.Apply(command.Command{Kind: command.SetAutoSlaughter, Name: "goat", X: -1, Y: -1, X2: -1})
 	if len(h.Auto.s.Caps) != 0 {
-		t.Fatalf("unlimited detailed settings not removed: %+v", h.Auto.s.Caps)
+		t.Fatalf("explicit reset did not remove the policy: %+v", h.Auto.s.Caps)
 	}
 }
 

@@ -13,10 +13,9 @@ import (
 )
 
 // Auto-slaughter (FOOD-3, wiki: Animal husbandry): per species the player
-// caps the tame adult males, adult females and young; once a day
+// caps the tame herd by age and sex; once a day
 // (CheckHour) each class over its cap has its surplus marked for
-// slaughter, oldest first, never a bonded or pregnant animal (the wiki's
-// two toggles, off). Marked animals no longer count, and a mark is never
+// slaughter, oldest first, with optional bonded and pregnant protections. Marked animals no longer count, and a mark is never
 // lifted by the check, so a herd at its cap is left alone: the daily
 // cadence and the one-way mark are the hysteresis (no mark and unmark
 // flapping: TestAutoSlaughterNoFlap).
@@ -83,8 +82,9 @@ func (au *Auto) Apply(c command.Command) {
 			AllowPregnant: c.Enabled, AllowBonded: c.Queue,
 		}
 	}
-	if cp.Males < 0 && cp.Females < 0 &&
-		(!cp.Detailed && cp.Young < 0 || cp.Detailed && cp.Total < 0 && cp.YoungMales < 0 && cp.YoungFemales < 0) {
+	// original tuning: the legacy empty order removes a policy. Detailed
+	// settings remain editable even while every limit is unlimited.
+	if !cp.Detailed && cp.Males < 0 && cp.Females < 0 && cp.Young < 0 {
 		delete(au.s.Caps, c.Name)
 		return
 	}
@@ -215,15 +215,70 @@ func age(a animal.State, now uint64) uint64 {
 	return now - a.Born
 }
 
+// CapCategory is the index of an animal in the five-cap population.
+// wiki: Animal husbandry (FOOD-3); original tuning for array indices.
+func CapCategory(adult bool, a animal.State) uint8 {
+	if !a.Tame || a.Dead() {
+		return 0
+	}
+	if adult {
+		if a.Female {
+			return 2
+		}
+		return 1
+	}
+	if a.Female {
+		return 4
+	}
+	return 3
+}
+
+// Population counts living, unmarked animals and those eligible for culling.
+// Index zero is the total; Marked is the number already designated.
+type Population struct {
+	Counts, Eligible [5]int
+	Marked           int
+}
+
+func (p *Population) Add(category int, eligible, marked bool) {
+	if marked {
+		p.Marked++
+		return
+	}
+	p.Counts[0]++
+	p.Counts[category]++
+	if eligible {
+		p.Eligible[0]++
+		p.Eligible[category]++
+	}
+}
+
+// Plan returns the number to mark in each age/sex category and the
+// additional total-only marks at index zero. The editor uses the same
+// calculation as the daily check, without mutating simulation state.
+// original tuning: category surpluses consume eligible animals first.
+func (p Population) Plan(limits [5]int) [5]int {
+	var plan [5]int
+	remaining := 0
+	for i := 1; i < len(plan); i++ {
+		if overCap(p.Counts[i], limits[i]) {
+			plan[i] = min(p.Counts[i]-limits[i], p.Eligible[i])
+			remaining += plan[i]
+		}
+	}
+	if overCap(p.Counts[0]-remaining, limits[0]) {
+		plan[0] = min(p.Counts[0]-remaining-limits[0], p.Eligible[0]-remaining)
+	}
+	return plan
+}
+
 // cullDetailed applies the five independently enforced population caps.
 // wiki: Animal husbandry (FOOD-3).
-// One mark reduces the total and its sex/age category. Category surpluses
-// are handled before the remaining total surplus, oldest eligible first.
 func (au *Auto) cullDetailed(s animal.Species, c Caps) int {
 	h := au.h
 	now := h.Now()
 	limits := [5]int{c.Total, c.Males, c.Females, c.YoungMales, c.YoungFemales}
-	var counts [5]int
+	var population Population
 	type candidate struct {
 		id       entity.EntityID
 		category int
@@ -231,55 +286,47 @@ func (au *Auto) cullDetailed(s animal.Species, c Caps) int {
 	var eligible []candidate
 	for _, id := range h.AnimalIDs() {
 		a, ok := h.Animal(id)
-		if !ok || a.Species != s || !a.Tame || a.Designated || a.Dead() {
+		if !ok || a.Species != s || !a.Tame || a.Dead() {
 			continue
 		}
-		category := 1
-		switch {
-		case !grown(h, a, now) && a.Female:
-			category = 4
-		case !grown(h, a, now):
-			category = 3
-		case a.Female:
-			category = 2
-		}
-		counts[0]++
-		counts[category]++
-		if (a.Pregnant == 0 || c.AllowPregnant) && (a.Bond == 0 || c.AllowBonded) {
+		category := int(CapCategory(grown(h, a, now), a))
+		allowed := (a.Pregnant == 0 || c.AllowPregnant) && (a.Bond == 0 || c.AllowBonded)
+		population.Add(category, allowed, a.Designated)
+		if allowed && !a.Designated {
 			eligible = append(eligible, candidate{id: id, category: category})
 		}
 	}
+	plan := population.Plan(limits)
+	if plan == ([5]int{}) {
+		return 0
+	}
 	slices.SortStableFunc(eligible, func(a, b candidate) int { return au.older(a.id, b.id) })
 	marked, x, y := 0, 0, 0
-	mark := func(a candidate) {
+	mark := func(a candidate) bool {
 		state, ok := h.Animal(a.id)
 		if !ok || state.Designated {
-			return
+			return false
 		}
 		state.Designated = true
 		h.SetAnimal(a.id, state)
-		counts[0]--
-		counts[a.category]--
 		marked++
 		if marked == 1 {
 			x, y, _ = h.Pos(a.id)
 		}
+		return true
 	}
-	// original tuning: resolve category shortfalls before the total cap.
-	// Satisfying these caps first also reduces the total without marking
-	// older animals from categories that are already within their limits.
 	for _, a := range eligible {
-		if overCap(counts[a.category], limits[a.category]) {
-			mark(a)
+		if plan[a.category] > 0 && mark(a) {
+			plan[a.category]--
 		}
 	}
-	// If the total is still over its cap, use the oldest remaining
-	// candidates without marking an animal twice.
 	for _, a := range eligible {
-		if !overCap(counts[0], limits[0]) {
+		if plan[0] == 0 {
 			break
 		}
-		mark(a)
+		if mark(a) {
+			plan[0]--
+		}
 	}
 	if marked > 0 {
 		h.Message(x, y, "Auto-slaughter (%s): %d marked for slaughter.", s.Label(), marked)
