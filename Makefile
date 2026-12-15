@@ -167,6 +167,10 @@ art-check:  ## validate generated sprites against metadata, orphans and plant ou
 atlas:  ## pack atlas families into texture pages (cmd/atlasgen, NG-1)
 	go run ./cmd/atlasgen -family pawn
 
+.PHONY: art-prune
+art-prune:  ## delete the git-ignored per-sprite pawn renders (NG-1 intermediates)
+	git clean -fX -- assets/generated/world/pawn assets/metadata/pawn
+
 .PHONY: art-capture
 art-capture:  ## in-game screenshot of a scripted colony (real renderer)
 	go build -o $(BIN_DIR)/game ./cmd/game
