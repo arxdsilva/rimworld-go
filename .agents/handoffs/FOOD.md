@@ -114,6 +114,14 @@ Atomic final bill input admission · 2026-11-25 · this commit
 - Boxes: vanilla **Ingredient filters** [x] annotated; final forbidden-ingredient regression.
 - Open: none within this regression scope.
 
+## FOOD-3-carcass-meal-conservation
+Partial carcass meals · 2026-12-14 · this commit
+- Changed: an animal's carcass meal debits remaining body nutrition, including nearby wild pack mates; staleness and rot are checked before the meal. A partly eaten corpse stays available for later meals and butchery.
+- Decisions: preserve the established permille yield and existing pack-sharing radius. Quantization below one permille remains a later exact-resource change.
+- Save/HUD: v21 saves retain their existing corpse yield field; a v21 fixture is loaded, consumed and round-tripped. Existing inventory and hunger read models show the remainder.
+- Boxes: **Animal feeding** and **Grazing/foraging** remain complete with stronger carcass regression checks.
+- Open: exact sub-permille body resources are separate, as in the pending feeding stack.
+
 ## FOOD-3-browse-growth-conservation
 Plant browse growth conservation · 2026-12-14 · this commit
 - Changed: browsing spends existing growth; stale targets cannot feed an animal or restore plant growth. Mature bushes retain their harvest-stage growth, and grazing a bush at that stage consumes the remaining plant.
