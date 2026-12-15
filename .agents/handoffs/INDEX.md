@@ -128,6 +128,7 @@ One row per handoff section. Open the ledger at `#<lowercased ID>`. A new task a
 | CI-006-flaky-test-audit | Flaky-test audit of every package; root-cause fixes; the scale golden runs under -race in its own job | 2026-11-18 | [OPS.md](OPS.md#ci-006-flaky-test-audit) |
 | CI-007-gosec-baseline | Repo-wide gosec baseline triaged (#275); pinned `make gosec` gates CI at zero | 2026-11-23 | [OPS.md](OPS.md#ci-007-gosec-baseline) |
 | CI-008-parallel-test-jobs | CI test job split into parallel legs | 2026-11-29 | [OPS.md](OPS.md#ci-008-parallel-test-jobs) |
+| CI-009-go1275-vuln | main CI red: stdlib vulns fixed in Go 1.27.5, missing license header | 2026-12-15 | [OPS.md](OPS.md#ci-009-go1275-vuln) |
 | CSE-W1-habits | Options Habits tab (CSE-049, CSE-023) | 2026-11-03 | [MOD.md](MOD.md#cse-w1-habits) |
 | CSE-W2-pack | The pack (CSE-036) | 2026-11-03 | [MOD.md](MOD.md#cse-w2-pack) |
 | CSE-W3-tidy | Tidying a room around a job (CSE-017…027) | 2026-11-04 | [MOD.md](MOD.md#cse-w3-tidy) |
