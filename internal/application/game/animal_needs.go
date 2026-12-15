@@ -452,16 +452,15 @@ func (g *Game) findFeed(a *animal.State, pos Position, diet animal.Diet, allow f
 			return true
 		}
 		pd := plant.DefOf(p.Species)
+		_, food := forage.BrowseBite(p, a.Tame)
 		switch {
 		case diet == animal.Dendrovore:
 			if pd.Trunk && !p.Zone && p.Percent() >= 50 {
 				tree.offer(animal.FeedTree, pid, p.X, p.Y, d)
 			}
-		case p.Zone && pd.Crop:
-			if !a.Tame && p.Percent() >= animal.CropDies+5 {
-				crop.offer(animal.FeedPlant, pid, p.X, p.Y, d)
-			}
-		case pd.Browse && p.Percent() >= 30:
+		case food > 0 && p.Zone && pd.Crop:
+			crop.offer(animal.FeedPlant, pid, p.X, p.Y, d)
+		case food > 0:
 			browse.offer(animal.FeedPlant, pid, p.X, p.Y, d)
 		}
 		return true
@@ -546,16 +545,17 @@ func (g *Game) findTameFeed(id entity.EntityID, a *animal.State, pos Position, d
 				return true
 			}
 			pd, t := plant.DefOf(p.Species), animal.FeedTarget{ID: pid, X: p.X, Y: p.Y}
+			_, food := forage.BrowseBite(p, true)
 			switch {
 			case diet == animal.Dendrovore:
 				if pd.Trunk && p.Percent() >= 50 {
 					t.Kind = animal.FeedTree
 					b.Offer(animal.TierFeed, t, 0, weapon.Distance(pos.X, pos.Y, p.X, p.Y), meal(animal.TreeFood), forage.RankPlant)
 				}
-			case pd.Browse && p.Percent() >= 30:
-				if _, zoned := g.zoneAt(p.X, p.Y); !zoned { // food.go: a growing zone's cell
+			case food > 0:
+				if _, zoned := g.zoneAt(p.X, p.Y); !zoned {
 					t.Kind = animal.FeedPlant
-					b.Offer(animal.TierFeed, t, 0, weapon.Distance(pos.X, pos.Y, p.X, p.Y), meal(animal.BrowseFood), forage.RankPlant)
+					b.Offer(animal.TierFeed, t, 0, weapon.Distance(pos.X, pos.Y, p.X, p.Y), meal(food), forage.RankPlant)
 				}
 			}
 			return true
@@ -738,7 +738,15 @@ func (g *Game) feedThere(a *animal.State, t animal.FeedTarget) bool {
 		return g.hasGrass(t.X, t.Y)
 	case animal.FeedPlant, animal.FeedTree:
 		p, ok := g.plants.Get(t.ID)
-		return ok && p.X == t.X && p.Y == t.Y
+		if !ok || p.X != t.X || p.Y != t.Y {
+			return false
+		}
+		if t.Kind == animal.FeedTree {
+			return true
+		}
+		_, zoned := g.zoneAt(p.X, p.Y)
+		_, food := forage.BrowseBite(p, a.Tame)
+		return (!a.Tame || !zoned) && food > 0 && animal.EcologyOf(a.Species).Diet.Plants()
 	case animal.FeedItem, animal.FeedCarcass:
 		st, ok := g.stacks.Get(t.ID)
 		return ok && st.Carrier == 0 && st.Qty > 0 && st.X == t.X && st.Y == t.Y && (a.Tame && g.tameMayEat(a, t, st) || !a.Tame && g.wildMayEat(a, t))
@@ -807,7 +815,9 @@ func (g *Game) feedStep(id entity.EntityID, a *animal.State, pos Position, now u
 // half the items.
 func (g *Game) eat(id entity.EntityID, a *animal.State, t animal.FeedTarget, now uint64) {
 	a.Feed, a.FeedLeft, a.NextDecide = animal.FeedTarget{}, 0, now
-	g.wl.Forage.Ate(id) // a far search ends with a meal (FEED-001)
+	if t.Kind != animal.FeedPlant {
+		g.wl.Forage.Ate(id) // a far search ends with a meal (FEED-001)
+	}
 	diet := animal.EcologyOf(a.Species).Diet
 	gain := 0
 	switch t.Kind {
@@ -820,7 +830,12 @@ func (g *Game) eat(id entity.EntityID, a *animal.State, t animal.FeedTarget, now
 		g.removePlant(t.ID) // gnawed down: no wood
 		gain = animal.TreeFood
 	case animal.FeedPlant:
-		gain = g.browse(id, a, t, now)
+		if a.Food < animal.Full {
+			gain = g.browse(id, a, t, now)
+		}
+		if gain > 0 {
+			g.wl.Forage.Ate(id)
+		}
 	case animal.FeedCarcass:
 		st, _ := g.stacks.Get(t.ID)
 		meal := animal.CarcassFood(animal.Species(st.Animal))
@@ -865,31 +880,23 @@ func (g *Game) shareCarcass(eater entity.EntityID, t animal.FeedTarget, left int
 	})
 }
 
-// browse eats a plant down: a crop loses part of its growth (and dies when
-// little is left), a regrowing bush is cropped back, anything else is
-// eaten whole.
+// browse consumes growth from a still-edible plant.
 func (g *Game) browse(id entity.EntityID, a *animal.State, t animal.FeedTarget, now uint64) int {
+	if !g.feedThere(a, t) {
+		return 0
+	}
 	p, _ := g.plants.Get(t.ID)
-	d := plant.DefOf(p.Species)
-	if p.Zone && d.Crop {
-		p.Growth -= d.GrowTicks * animal.CropBite / 100
-		if p.Growth < 0 || p.Percent() < animal.CropDies {
-			g.removePlant(t.ID)
-		} else {
-			g.setPlant(t.ID, p)
-		}
-		if !a.Tame {
-			g.wl.CropRaids = append(g.wl.CropRaids, cropRaid{X: t.X, Y: t.Y, Tick: now, Species: a.Species})
-		}
-		return animal.CropFood
-	}
-	if d.Regrows {
-		p.Growth = d.GrowTicks * d.RegrowTo / 100
-		g.setPlant(t.ID, p)
-	} else {
+	remaining, food := forage.BrowseBite(p, a.Tame)
+	if remaining == 0 {
 		g.removePlant(t.ID)
+	} else {
+		p.Growth = remaining
+		g.setPlant(t.ID, p)
 	}
-	return animal.BrowseFood
+	if p.Zone && plant.DefOf(p.Species).Crop {
+		g.wl.CropRaids = append(g.wl.CropRaids, cropRaid{X: t.X, Y: t.Y, Tick: now, Species: a.Species})
+	}
+	return food
 }
 
 // takeItems eats n of stack id (st is its current state).

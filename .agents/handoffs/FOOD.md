@@ -113,3 +113,11 @@ Atomic final bill input admission · 2026-11-25 · this commit
 - Changed: the common final physical ingredient validation rejects a live forbidden laid stack before any deletion or product creation; ordinary job terminal cleanup handles reserved and carried sibling loads.
 - Boxes: vanilla **Ingredient filters** [x] annotated; final forbidden-ingredient regression.
 - Open: none within this regression scope.
+
+## FOOD-3-browse-growth-conservation
+Plant browse growth conservation · 2026-12-14 · this commit
+- Changed: browsing spends existing growth; stale targets cannot feed an animal or restore plant growth. Mature bushes retain their harvest-stage growth, and grazing a bush at that stage consumes the remaining plant.
+- Decisions: retain the original browse threshold and crop bite/death rules; scale browse nutrition by consumed growth. Failed browse does not clear a starving animal's far search.
+- Save/HUD: no saved fields or new UI; existing plant growth and animal hunger views expose the result.
+- Boxes: existing **Grazing/foraging** and **Animal feeding** remain complete; regression coverage added.
+- Open: none within plant browsing.
