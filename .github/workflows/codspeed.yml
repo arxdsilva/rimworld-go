@@ -3,7 +3,9 @@ name: codspeed
 # Runs the headless Go benchmarks (simulation, domain, save and script hosts;
 # not the Ebitengine renderer) under CodSpeed on every push to main and every
 # pull request, so the pull request gets a report that flags benchmarks that
-# got slower. The package list is BENCH_PKGS in the Makefile (`make bench`).
+# got slower. The packages are BENCH_PKGS in the Makefile (`make bench`), in
+# two shards that CodSpeed merges into one report: internal/application (about
+# 20 minutes, most of it the grown-colony fixtures) and the rest.
 on:
   push:
     branches: [main]
@@ -23,6 +25,15 @@ jobs:
   benchmarks:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: application
+            pkgs: ./internal/application/...
+          - shard: rest
+            pkgs: ./internal/domain/... ./internal/platform/... ./internal/adapters/outbound/... ./pkg/...
+    name: benchmarks (${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -33,4 +44,4 @@ jobs:
         uses: CodSpeedHQ/action@v5
         with:
           mode: walltime
-          run: go test -bench=. ./internal/application/... ./internal/domain/... ./internal/platform/... ./internal/adapters/outbound/... ./pkg/...
+          run: go test -bench=. ${{ matrix.pkgs }}
