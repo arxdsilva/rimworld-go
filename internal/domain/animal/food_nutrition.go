@@ -26,8 +26,16 @@ func StackNutrition(st item.Stack) int {
 	switch {
 	case (st.Kind == item.Egg || st.Kind == item.FertileEgg) && st.Animal != 0: // FOOD-3: fertilized eggs are eaten too
 		return EggNutrition(Species(st.Animal))
-	case EdibleCorpse(st):
-		return CarcassFood(Species(st.Animal))
+	case st.Kind == item.CorpseAnimal:
+		if !EdibleCorpse(st) {
+			return 0
+		}
+		// original tuning: the saved butcher yield is a finite food resource.
+		nutrition := CarcassFood(Species(st.Animal))
+		if st.Yield > 0 {
+			nutrition = nutrition * int(st.Yield) / 1000 // original tuning: legacy yield is permille
+		}
+		return nutrition
 	}
 	return st.Kind.Nutrition()
 }
@@ -36,7 +44,7 @@ func StackNutrition(st item.Stack) int {
 // Malnutrition: anything, corpses too): an animal's, not rotten, never a
 // mechanoid's wreck. Human corpses stay uneaten (cannibals are FOOD-4's).
 func EdibleCorpse(st item.Stack) bool {
-	return st.Kind == item.CorpseAnimal && !IsMech(Species(st.Animal)) && !st.Rotten()
+	return st.Kind == item.CorpseAnimal && BodySize(Species(st.Animal)) > 0 && !IsMech(Species(st.Animal)) && !st.Rotten()
 }
 
 // AgeHunger is the hunger rate (permille) of an animal of species s aged
