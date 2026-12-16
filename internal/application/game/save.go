@@ -128,8 +128,10 @@ import (
 // v21 preserves the previous Labor field and stores extended work bits separately.
 // v21 appends Artistic: historical eleven-skill gob arrays remain readable
 // through legacy fields, while current arrays use v21-named wire fields.
+// v22 (FOOD-3) extends the animal population caps. Older three-cap settings
+// keep their original behavior; the new limits become explicitly unlimited.
 // SaveVersion is the version new saves are written with.
-const SaveVersion = 21
+const SaveVersion = 22 // original tuning: save wire version
 
 // minSaveVersion is the oldest version Load still reads.
 const minSaveVersion = 1
@@ -942,6 +944,7 @@ func LoadContent(r io.Reader, c Content) (*Game, SaveInfo, error) {
 		g.climate = e.Climate.WithCalendar(g.clock.Calendar())
 	}
 	eachMap(g, func() {
+		g.wl.Herd.MigrateLegacyCaps(info.Version)
 		migrateConstructionBasis(g, info.Version)
 		g.warmIndexes(true)
 		haul.MigrateLimits(limitMigrationHost{haulHost{g}}, g.reserve)

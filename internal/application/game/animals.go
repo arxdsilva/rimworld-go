@@ -553,6 +553,7 @@ func (g *Game) animalViews() []AnimalView {
 			av.Action = "" // the renderer draws the rest pose
 		}
 		g.fillAnimalNeeds(av, a) // animal_needs.go
+		av.CullCategory = herd.CapCategory(av.Adult, a)
 		if s := g.chargeLine(a); s != "" {
 			av.State = s // action_view.go: "charging Ada"
 		}

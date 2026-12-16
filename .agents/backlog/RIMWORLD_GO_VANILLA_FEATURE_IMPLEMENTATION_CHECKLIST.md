@@ -1556,8 +1556,8 @@ children systems.
 
 -   [x] **Mating/pregnancy** (SIM-026: daily 35% mating check, pregnancy and litters, ageing, juveniles follow the mother, old-age death; FOOD-6: wiki gestation, litter range, juvenile and maturity ages and life expectancy per species, `animal/breeding.go`)
 -   [x] **Birth/hatching** (SIM-026: litters, tame young named, fertile eggs hatch)
--   [-] **Population control policies if included in target vanilla
-    version** (SIM-025: per-biome carrying capacity with arrivals/departures and predator cap; no player policy; slaughter/hunt only)
+-   [x] **Population control policies if included in target vanilla
+    version** (SIM-025: per-biome carrying capacity with arrivals/departures and predator cap; FOOD-3: player-facing per-species total, adult male/female and young male/female caps, pregnancy/bond protection, culling preview and daily slaughter designations)
 
 ## 18.9 Manhunter/scaria-like state
 

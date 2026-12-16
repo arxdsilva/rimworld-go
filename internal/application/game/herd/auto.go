@@ -12,11 +12,10 @@ import (
 	"rimworld-go/internal/domain/sim/entity"
 )
 
-// Auto-slaughter (FOOD-3, wiki: Animal husbandry): per species the player
-// caps the tame adult males, adult females and young; once a day
+// Auto-slaughter (wiki: Animal husbandry (FOOD-3)): per species the player
+// caps the tame herd by age and sex; once a day
 // (CheckHour) each class over its cap has its surplus marked for
-// slaughter, oldest first, never a bonded or pregnant animal (the wiki's
-// two toggles, off). Marked animals no longer count, and a mark is never
+// slaughter, oldest first, with optional bonded and pregnant protections. Marked animals no longer count, and a mark is never
 // lifted by the check, so a herd at its cap is left alone: the daily
 // cadence and the one-way mark are the hysteresis (no mark and unmark
 // flapping: TestAutoSlaughterNoFlap).
@@ -32,11 +31,35 @@ type Settings struct {
 }
 
 // Caps are one species' herd caps (-1: no cap).
+// wiki: Animal husbandry (FOOD-3). The five caps are total, adult male,
+// adult female, young male and young female; the last two flags decide
+// whether pregnancy and bonding exclude a cull candidate.
 type Caps struct {
-	Males, Females, Young int
+	Males, Females, Young      int // legacy adult male/female and combined young caps
+	Detailed                   bool
+	Total                      int
+	YoungMales, YoungFemales   int
+	AllowPregnant, AllowBonded bool
+}
+
+// MigrateLegacyCaps preserves three-cap orders from v1-v21 saves.
+// The five-cap fields were absent in those save versions.
+// original tuning: -1 is the command protocol's unlimited sentinel.
+func (s *Settings) MigrateLegacyCaps(version int) {
+	if version >= 22 { // original tuning: v22 introduced the detailed caps
+		return
+	}
+	for species, caps := range s.Caps {
+		if caps.Detailed {
+			continue
+		}
+		caps.Total, caps.YoungMales, caps.YoungFemales = -1, -1, -1
+		s.Caps[species] = caps
+	}
 }
 
 // CheckHour is the hour of the day the auto-slaughter check runs.
+// original tuning: retain the existing daily check at 07:00.
 const CheckHour = 7
 
 // CheckTick reports tick now as the day's check tick.
@@ -49,8 +72,23 @@ func (au *Auto) Apply(c command.Command) {
 	if _, ok := animal.ParseSpecies(c.Name); !ok || au.s == nil {
 		return
 	}
+	// original tuning: mode 0 keeps the old command wire contract;
+	// mode 1 carries the separate five caps and two exemption switches.
+	if c.Mode > 1 {
+		return
+	}
 	cp := Caps{Males: max(c.X, -1), Females: max(c.Y, -1), Young: max(c.X2, -1)}
-	if cp == (Caps{-1, -1, -1}) {
+	if c.Mode == 1 {
+		cp = Caps{
+			Males: max(c.X, -1), Females: max(c.Y, -1), Young: -1,
+			Detailed: true, Total: max(c.Count, -1),
+			YoungMales: max(c.X2, -1), YoungFemales: max(c.Y2, -1),
+			AllowPregnant: c.Enabled, AllowBonded: c.Queue,
+		}
+	}
+	// original tuning: the legacy empty order removes a policy. Detailed
+	// settings remain editable even while every limit is unlimited.
+	if !cp.Detailed && cp.Males < 0 && cp.Females < 0 && cp.Young < 0 {
 		delete(au.s.Caps, c.Name)
 		return
 	}
@@ -100,6 +138,13 @@ func (au *Auto) Check() int {
 
 // cull marks the surplus of species s over caps c and returns how many.
 func (au *Auto) cull(s animal.Species, c Caps) int {
+	if c.Detailed {
+		return au.cullDetailed(s, c)
+	}
+	return au.cullLegacy(s, c)
+}
+
+func (au *Auto) cullLegacy(s animal.Species, c Caps) int {
 	h := au.h
 	now := h.Now()
 	var counts [3]int
@@ -173,3 +218,124 @@ func age(a animal.State, now uint64) uint64 {
 	}
 	return now - a.Born
 }
+
+// CapCategory is the index of an animal in the five-cap population.
+// wiki: Animal husbandry (FOOD-3); original tuning for array indices.
+func CapCategory(adult bool, a animal.State) uint8 {
+	if !a.Tame || a.Dead() {
+		return 0
+	}
+	if adult {
+		if a.Female {
+			return 2
+		}
+		return 1
+	}
+	if a.Female {
+		return 4
+	}
+	return 3
+}
+
+// Population counts living, unmarked animals and those eligible for culling.
+// Index zero is the total; Marked is the number already designated.
+type Population struct {
+	Counts, Eligible [5]int
+	Marked           int
+}
+
+func (p *Population) Add(category int, eligible, marked bool) {
+	if marked {
+		p.Marked++
+		return
+	}
+	p.Counts[0]++
+	p.Counts[category]++
+	if eligible {
+		p.Eligible[0]++
+		p.Eligible[category]++
+	}
+}
+
+// Plan returns the number to mark in each age/sex category and the
+// additional total-only marks at index zero. The editor uses the same
+// calculation as the daily check, without mutating simulation state.
+// original tuning: category surpluses consume eligible animals first.
+func (p Population) Plan(limits [5]int) [5]int {
+	var plan [5]int
+	remaining := 0
+	for i := 1; i < len(plan); i++ {
+		if overCap(p.Counts[i], limits[i]) {
+			plan[i] = min(p.Counts[i]-limits[i], p.Eligible[i])
+			remaining += plan[i]
+		}
+	}
+	if overCap(p.Counts[0]-remaining, limits[0]) {
+		plan[0] = min(p.Counts[0]-remaining-limits[0], p.Eligible[0]-remaining)
+	}
+	return plan
+}
+
+// cullDetailed applies the five independently enforced population caps.
+// wiki: Animal husbandry (FOOD-3).
+func (au *Auto) cullDetailed(s animal.Species, c Caps) int {
+	h := au.h
+	now := h.Now()
+	limits := [5]int{c.Total, c.Males, c.Females, c.YoungMales, c.YoungFemales}
+	var population Population
+	type candidate struct {
+		id       entity.EntityID
+		category int
+	}
+	var eligible []candidate
+	for _, id := range h.AnimalIDs() {
+		a, ok := h.Animal(id)
+		if !ok || a.Species != s || !a.Tame || a.Dead() {
+			continue
+		}
+		category := int(CapCategory(grown(h, a, now), a))
+		allowed := (a.Pregnant == 0 || c.AllowPregnant) && (a.Bond == 0 || c.AllowBonded)
+		population.Add(category, allowed, a.Designated)
+		if allowed && !a.Designated {
+			eligible = append(eligible, candidate{id: id, category: category})
+		}
+	}
+	plan := population.Plan(limits)
+	if plan == ([5]int{}) {
+		return 0
+	}
+	slices.SortStableFunc(eligible, func(a, b candidate) int { return au.older(a.id, b.id) })
+	marked, x, y := 0, 0, 0
+	mark := func(a candidate) bool {
+		state, ok := h.Animal(a.id)
+		if !ok || state.Designated {
+			return false
+		}
+		state.Designated = true
+		h.SetAnimal(a.id, state)
+		marked++
+		if marked == 1 {
+			x, y, _ = h.Pos(a.id)
+		}
+		return true
+	}
+	for _, a := range eligible {
+		if plan[a.category] > 0 && mark(a) {
+			plan[a.category]--
+		}
+	}
+	for _, a := range eligible {
+		if plan[0] == 0 {
+			break
+		}
+		if mark(a) {
+			plan[0]--
+		}
+	}
+	if marked > 0 {
+		h.Message(x, y, "Auto-slaughter (%s): %d marked for slaughter.", s.Label(), marked)
+	}
+	return marked
+}
+
+func overCap(count, limit int) bool { return limit >= 0 && count > limit }
