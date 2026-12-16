@@ -154,3 +154,11 @@ Plant browse growth conservation · 2026-12-14 · this commit
 - Save/HUD: no saved fields or new UI; existing plant growth and animal hunger views expose the result.
 - Boxes: existing **Grazing/foraging** and **Animal feeding** remain complete; regression coverage added.
 - Open: none within plant browsing.
+
+## FOOD-3-detailed-cap-map-binding
+Detailed animal population policies stay on their opening map · 2026-12-16 · PR #596
+- Changed: the detailed editor closes when the viewed map changes; Apply and Remove commands carry the source map explicitly.
+- Decisions: the draft is discarded on a map switch, and reopening on the original map loads its persisted policy. The existing atomic Apply/Cancel interaction is retained.
+- Proof: a real input journey switches maps with `]` during an edited draft, verifies that no action reaches the other map, then reopens and applies on the original map; the window-level regression checks the modal transition and map-bound command.
+- Boxes: FOOD-3 population policy and FOOD-5 Animals UI remain complete, with cross-map policy isolation verified.
+- Open: none within the detailed policy editor's map lifecycle.
