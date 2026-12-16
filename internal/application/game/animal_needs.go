@@ -790,11 +790,8 @@ func (g *Game) feedStep(id entity.EntityID, a *animal.State, pos Position, now u
 	g.eat(id, a, t, now)
 }
 
-// eat finishes a meal: the food is consumed (or eaten down) and the
-// animal's food rises by the meal for its size. Young animals eat half
-// portions (portion, animal_life.go): the same meal fills them
-// animal.YoungMeal times as far, so a stack or trough feeds them with
-// half the items.
+// eat spends a size-adjusted meal from its physical source, leaving
+// unused carcass nutrition for later meals. Young animals need smaller portions.
 func (g *Game) eat(id entity.EntityID, a *animal.State, t animal.FeedTarget, now uint64) {
 	a.Feed, a.FeedLeft, a.NextDecide = animal.FeedTarget{}, 0, now
 	if t.Kind != animal.FeedCarcass && t.Kind != animal.FeedPlant {
