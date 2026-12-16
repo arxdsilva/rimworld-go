@@ -129,3 +129,11 @@ Plant browse growth conservation · 2026-12-14 · this commit
 - Save/HUD: no saved fields or new UI; existing plant growth and animal hunger views expose the result.
 - Boxes: existing **Grazing/foraging** and **Animal feeding** remain complete; regression coverage added.
 - Open: none within plant browsing.
+
+## FOOD-3-carcass-offer-remaining-nutrition
+Tame animals choose carcasses by remaining nutrition · 2026-12-16 · PR #598
+- Changed: carcass offer scoring uses the stack's actual remaining nutrition, including partially consumed butcher yield, while keeping the animal's existing full-food cap.
+- Decisions: equal-distance choices prefer more available food; distance, source tier, reservations and ingestion remain unchanged.
+- Proof: the tame carnivore regression presents two equally distant carcasses, with the lower-ID carcass nearly depleted, and checks that the animal starts feeding from the fuller one.
+- Boxes: FOOD-3 partial carcass meal conservation remains complete, with food choice consistent with stored yield.
+- Open: none within the remaining-nutrition score.

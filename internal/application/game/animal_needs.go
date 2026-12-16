@@ -522,7 +522,7 @@ func (g *Game) findTameFeed(id entity.EntityID, a *animal.State, pos Position, d
 			switch {
 			case animal.EdibleCorpse(st) && diet.Meat() && animal.Species(st.Animal) != a.Species:
 				t.Kind = animal.FeedCarcass
-				b.Offer(animal.TierFeed, t, 0, d, meal(min(animal.CarcassFood(animal.Species(st.Animal)), animal.Full)), forage.RankCarcass)
+				b.Offer(animal.TierFeed, t, 0, d, meal(min(animal.StackNutrition(st), animal.Full)), forage.RankCarcass)
 			case !st.Rotten() && animal.FeedValue(diet, st.Kind) > 0:
 				t.Kind = animal.FeedItem
 				per := g.portion(a, now, animal.Meal(a.Species, animal.FeedValue(diet, st.Kind)))

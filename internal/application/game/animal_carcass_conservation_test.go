@@ -107,3 +107,23 @@ func TestPackMealConservesCarcassNutrition(t *testing.T) {
 		t.Fatalf("shared debit %d does not conserve both meals", spent)
 	}
 }
+
+func TestTameCarcassChoiceUsesRemainingNutrition(t *testing.T) {
+	t.Parallel()
+	g := feedField(30, 20)
+	dog := hungryTame(t, g, "husky", 11, 10, "Dog")
+	nearEmpty := g.dropCorpseAs(animal.Hare, 10, 10, false, false, 10)
+	whole := g.dropCorpse(animal.Hare, 12, 10)
+	if nearEmpty == 0 || whole == 0 || nearEmpty >= whole {
+		t.Fatalf("test requires the partial carcass to have the lower ID: %d, %d", nearEmpty, whole)
+	}
+	partial, _ := g.stacks.Get(nearEmpty)
+	full, _ := g.stacks.Get(whole)
+	if animal.StackNutrition(partial) <= 0 || animal.StackNutrition(partial) >= animal.StackNutrition(full) {
+		t.Fatalf("carcass nutrition must differ: partial %+v, whole %+v", partial, full)
+	}
+	chosen := firstFeed(g, dog, 2*animal.DecideEvery)
+	if chosen.Feed.Kind != animal.FeedCarcass || chosen.Feed.ID != whole {
+		t.Fatalf("equal-distance carcasses must prefer more remaining food: %+v", chosen.Feed)
+	}
+}
