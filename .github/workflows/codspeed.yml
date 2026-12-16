@@ -1,0 +1,36 @@
+name: codspeed
+
+# Runs the headless Go benchmarks (simulation, domain, save and script hosts;
+# not the Ebitengine renderer) under CodSpeed on every push to main and every
+# pull request, so the pull request gets a report that flags benchmarks that
+# got slower. The package list is BENCH_PKGS in the Makefile (`make bench`).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Lets CodSpeed start backfill runs on past commits.
+  workflow_dispatch:
+
+concurrency:
+  group: codspeed-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write # OIDC authentication with CodSpeed
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Run the benchmarks
+        uses: CodSpeedHQ/action@v5
+        with:
+          mode: walltime
+          run: go test -bench=. ./internal/application/... ./internal/domain/... ./internal/platform/... ./internal/adapters/outbound/... ./pkg/...
