@@ -11,6 +11,7 @@ import (
 
 	"rimworld-go/internal/application/game"
 	"rimworld-go/internal/application/scenario"
+	"rimworld-go/internal/domain/sim/component"
 )
 
 // AC-7 (#23): no per-tick phase touches a whole watched world set more
@@ -115,6 +116,9 @@ func checkScans(t *scanTally, window int, allow []scanAllow, lens []int) (errs, 
 }
 
 func TestNoFullScans(t *testing.T) {
+	if !component.Probing {
+		t.Skip("store probes count only in -race builds (component.Probing)")
+	}
 	game.SetIndexSelfCheck(false) // the self-check is a debug scan of every index
 	t.Cleanup(func() { game.SetIndexSelfCheck(true) })
 	g, _, err := scenario.Build(1, 120, 120, scenario.MinColonists)

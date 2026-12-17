@@ -36,7 +36,7 @@ type Store[T any] struct {
 	ver           uint64 // transient Set/Delete sequence, never persisted
 	// probe is a test-installed visit counter (probe.go): transient, never
 	// saved, never read by the simulation; nil in production; set only
-	// between ticks (SetProbe).
+	// between ticks (SetProbe); read only when Probing (-race builds).
 	probe *Probe
 }
 
@@ -46,15 +46,18 @@ func NewStore[T any]() *Store[T] {
 }
 
 // index is id's dense position for a lookup (Get, Has, Ref), counted by
-// the probe. The count lives here, not in Get/Has/Ref: index is already an
-// out-of-line call (over the inline budget), so the check leaves the
-// inlining of Get, Has and Ref unchanged; in Has it would cost Has its own.
+// the probe in -race builds; elsewhere Probing is false and the count is
+// compiled out. The page lookup stays inline here (not paged): Get and Ref
+// then cost exactly what they did before the probe.
 func (s *Store[T]) index(id entity.EntityID) (int, bool) {
-	if s.probe != nil {
-		s.probe.add(1)
-	}
+	s.visited(1)
 	if p := uint64(id >> pageShift); p < uint64(len(s.pages)) {
-		return s.paged(p, id)
+		if pg := s.pages[p]; pg != nil {
+			if v := pg.idx[id&(pageSize-1)]; v != 0 {
+				return int(v - 1), true
+			}
+		}
+		return 0, false
 	}
 	return s.farIndex(id)
 }
@@ -203,15 +206,14 @@ func (s *Store[T]) Ver() uint64 { return s.ver }
 // insertion order with a pointer to each (no copy) until one does. fn
 // must not mutate the store or write through the pointer.
 func (s *Store[T]) AnyRef(fn func(entity.EntityID, *T) bool) bool {
-	// One exit and one counter: i ends at the entries examined, the
-	// accepted one included. The shape is deliberate: it keeps AnyRef
-	// inside the inline budget (cost 78 of 80), as it was before the probe.
-	ok, i := false, 0
-	for ; !ok && i < len(s.denseEntities); i++ {
-		ok = fn(s.denseEntities[i], &s.denseValues[i])
+	for i, id := range s.denseEntities {
+		if fn(id, &s.denseValues[i]) {
+			s.visited(uint64(i + 1))
+			return true
+		}
 	}
-	s.visited(uint64(i)) // 0 <= i <= Len
-	return ok
+	s.visited(uint64(len(s.denseEntities)))
+	return false
 }
 
 // All calls fn for every stored (id, value) pair in insertion order.
@@ -227,9 +229,9 @@ func (s *Store[T]) All(fn func(entity.EntityID, T)) {
 // it only between ticks, never during Step; production code never does.
 func (s *Store[T]) SetProbe(p *Probe) { s.probe = p }
 
-// visited counts n entries walked by All or AnyRef.
+// visited counts n visits; outside -race builds it compiles to nothing.
 func (s *Store[T]) visited(n uint64) {
-	if s.probe != nil {
+	if Probing && s.probe != nil {
 		s.probe.add(n)
 	}
 }

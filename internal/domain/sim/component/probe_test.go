@@ -10,6 +10,15 @@ import (
 	"rimworld-go/internal/domain/sim/entity"
 )
 
+// needProbing skips t outside -race builds, where Probing is false and
+// stores count nothing.
+func needProbing(t *testing.T) {
+	t.Helper()
+	if !Probing {
+		t.Skip("store probes count only in -race builds (component.Probing)")
+	}
+}
+
 // probed is a store with ids 1..n (values id*10) and a fresh probe.
 func probed(n int) (*Store[int], *Probe) {
 	s := NewStore[int]()
@@ -25,6 +34,7 @@ func probed(n int) (*Store[int], *Probe) {
 // counts Len, AnyRef counts the entries it examined (the accepted one
 // included), and writes and Len/Ver count nothing.
 func TestStoreProbe(t *testing.T) {
+	needProbing(t)
 	cases := []struct {
 		name string
 		do   func(*Store[int])
@@ -95,6 +105,7 @@ func TestStoreProbeKeepsResults(t *testing.T) {
 // TestStoreProbeConcurrent: 8 goroutines reading one probed store (as the
 // parallel path-search lanes do) total exactly 8 × N visits under -race.
 func TestStoreProbeConcurrent(t *testing.T) {
+	needProbing(t)
 	const lanes, n = 8, 2000
 	s, p := probed(64)
 	var wg sync.WaitGroup
