@@ -67,20 +67,21 @@ type View struct {
 	// archetype's word for young); Scale the body size factor, 0.55..1 as
 	// the young grow. Product is "milk", "wool", "ember oil" or "" with
 	// ProductPct its fullness. Herd groups animals that move together.
-	State       string
-	Food, Rest  int
-	Diet        string
-	Hunts       bool // PLAY-017: a tame predator (hunts wild animals when hungry)
-	AgeDays     int
-	Adult       bool
-	Stage       string
-	Scale       float64
-	Pregnant    bool
-	PregPct     int
-	EggsFertile bool
-	Product     string
-	ProductPct  int
-	Sleeping    bool
+	State        string
+	Food, Rest   int
+	Diet         string
+	Hunts        bool // PLAY-017: a tame predator (hunts wild animals when hungry)
+	AgeDays      int
+	Adult        bool
+	CullCategory uint8 // FOOD-3: age/sex cap index; zero outside the live tame herd
+	Stage        string
+	Scale        float64
+	Pregnant     bool
+	PregPct      int
+	EggsFertile  bool
+	Product      string
+	ProductPct   int
+	Sleeping     bool
 	// Downed: too hurt or bled to stand (game/animal_health.go); Sleeping is
 	// set with it, so the renderer draws the rest pose (tinted).
 	Downed  bool

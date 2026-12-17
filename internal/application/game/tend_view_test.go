@@ -40,7 +40,7 @@ func loadAsVersionWith(t *testing.T, g *Game, v int, edit func(*saveState)) *Gam
 	}
 	// Historical save fixtures must encode the animal wire layout that
 	// predates the native v21 grouped-state writer, not just an old header.
-	if v < SaveVersion {
+	if v < 21 {
 		legacyAnimalFormat(&s)
 	}
 	info.Version = v

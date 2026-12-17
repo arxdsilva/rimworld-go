@@ -4,6 +4,8 @@
 package game
 
 import (
+	"bytes"
+	"os"
 	"testing"
 
 	"rimworld-go/internal/application/game/herd"
@@ -304,5 +306,198 @@ func TestAutoSlaughterCapsSurviveASave(t *testing.T) {
 	}
 	if st, ok := l.stacks.Get(sid); !ok || st.Yield != 500 {
 		t.Fatalf("corpse yield after a load: %+v", st)
+	}
+}
+
+func TestDetailedAutoSlaughterCapsSurviveSaveAndProjection(t *testing.T) {
+	g := New(Config{Seed: 88, Width: 20, Height: 10})
+	c := command.Command{Kind: command.SetAutoSlaughter, Name: "goat", Mode: 1, Count: 8, X: 2, Y: 3, X2: 1, Y2: 2, Enabled: true, Queue: true}
+	applyNow(g, c)
+	expected := AutoSlaughterView{
+		Species: "goat", MaxMales: 2, MaxFemales: 3, MaxYoung: -1,
+		Detailed: true, MaxTotal: 8, MaxYoungMales: 1, MaxYoungFemales: 2,
+		AllowPregnant: true, AllowBonded: true,
+	}
+	if rows := g.World().AutoSlaughter; len(rows) != 1 || rows[0] != expected {
+		t.Fatalf("detailed caps world projection: %+v", rows)
+	}
+	before := g.StateHash()
+	caps, ok := g.wl.Herd.Caps["goat"]
+	if !ok || !caps.Detailed || caps.Total != 8 || caps.YoungMales != 1 ||
+		caps.YoungFemales != 2 || !caps.AllowPregnant || !caps.AllowBonded {
+		t.Fatalf("native detailed herd settings: %+v (found %v)", caps, ok)
+	}
+	if rows := g.World().AutoSlaughter; len(rows) != 1 || rows[0] != expected {
+		t.Fatalf("read-only native caps projection: %+v", rows)
+	}
+	if after := g.StateHash(); after != before {
+		t.Fatalf("read-only caps projection changed native state: %x vs %x", before, after)
+	}
+	loaded := saveLoad(t, g)
+	if rows := loaded.World().AutoSlaughter; len(rows) != 1 || rows[0] != expected {
+		t.Fatalf("detailed caps after save: %+v", rows)
+	}
+}
+
+// TestAutoSlaughterV21Migration loads a previous save with the three-cap
+// settings and checks that the new limits remain unlimited on resave.
+func TestAutoSlaughterV21Migration(t *testing.T) {
+	g := New(Config{Seed: 17, Width: 20, Height: 10})
+	applyNow(g, command.Command{Kind: command.SetAutoSlaughter, Name: "goat", X: 2, Y: 3, X2: 1})
+	old := loadAsVersionWith(t, g, 21, func(s *saveState) {
+		caps := s.Wildlife.Herd.Caps["goat"]
+		if caps.Detailed || caps.Males != 2 || caps.Females != 3 || caps.Young != 1 ||
+			caps.Total != 0 || caps.YoungMales != 0 || caps.YoungFemales != 0 {
+			t.Fatalf("unexpected legacy cap wire values: %+v", caps)
+		}
+	})
+	caps, ok := old.wl.Herd.Caps["goat"]
+	if !ok || caps.Detailed || caps.Males != 2 || caps.Females != 3 || caps.Young != 1 ||
+		caps.Total != -1 || caps.YoungMales != -1 || caps.YoungFemales != -1 {
+		t.Fatalf("legacy cap migration: %+v (found %v)", caps, ok)
+	}
+	if view := old.World().AutoSlaughter; len(view) != 1 || view[0].Detailed ||
+		view[0].MaxMales != 2 || view[0].MaxFemales != 3 || view[0].MaxYoung != 1 {
+		t.Fatalf("legacy cap projection after migration: %+v", view)
+	}
+	again, info := saveLoadInfo(t, old)
+	if info.Version != SaveVersion || again.wl.Herd.Caps["goat"] != caps {
+		t.Fatalf("migrated caps did not persist: version=%d got=%+v", info.Version, again.wl.Herd.Caps["goat"])
+	}
+}
+
+// TestHistoricalV21AutoSlaughterMigration loads a real save written by
+// the original v21 writer, before detailed herd limits existed.
+func TestHistoricalV21AutoSlaughterMigration(t *testing.T) {
+	raw, err := os.ReadFile("testdata/historical-v21-autoslaughter.sav")
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, info, err := Load(bytes.NewReader(raw))
+	if err != nil || info.Version != 21 {
+		t.Fatalf("historical v21 load: version %d, err %v", info.Version, err)
+	}
+	caps, ok := g.wl.Herd.Caps["goat"]
+	if !ok || caps.Detailed || caps.Males != 2 || caps.Females != 3 || caps.Young != 1 ||
+		caps.Total != -1 || caps.YoungMales != -1 || caps.YoungFemales != -1 {
+		t.Fatalf("historical three-cap settings changed: %+v, found %v", caps, ok)
+	}
+	view := g.World().AutoSlaughter
+	if len(view) != 1 || view[0].Species != "goat" || view[0].Detailed ||
+		view[0].MaxMales != 2 || view[0].MaxFemales != 3 || view[0].MaxYoung != 1 {
+		t.Fatalf("historical read model changed: %+v", view)
+	}
+	saved, upgraded := saveLoadInfo(t, g)
+	if upgraded.Version != SaveVersion || saved.wl.Herd.Caps["goat"] != caps {
+		t.Fatalf("historical save rewrite failed: version %d caps %+v",
+			upgraded.Version, saved.wl.Herd.Caps["goat"])
+	}
+}
+
+// original tuning: a mixed herd with one bonded survivor exercises the
+// daily check, queued slaughter, save/load, and the next day's stability.
+func TestDetailedAutoSlaughterDailyHandlerAndReload(t *testing.T) {
+	t.Parallel()
+	g := New(Config{Seed: 71, Width: 40, Height: 16})
+	bareGround(g)
+	ada, err := g.SpawnNamedPawn(4, 8, "Ada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	onlyWork(g, ada, work.Handle)
+	old := spawnSexed(t, g, "labrador", 12, 8, false, true, "Old")
+	youngAdult := spawnSexed(t, g, "labrador", 15, 8, false, true, "Adult")
+	bonded := spawnSexed(t, g, "labrador", 18, 8, true, true, "Bonded")
+	pup := spawnSexed(t, g, "labrador", 21, 8, false, true, "Pup")
+	now := uint64(g.clock.Now())
+	adultDays := uint64(animal.LifeOf(animal.Labrador).AdultDays)
+	for i, id := range []entity.EntityID{youngAdult, bonded, old} {
+		setAnimal(g, id, func(a *animal.State) { a.Born = animal.BornAt(now, (adultDays+10+uint64(i)*10)*clock.TicksPerDay) })
+	}
+	setAnimal(g, bonded, func(a *animal.State) { a.Bond = uint64(ada) })
+	setAnimal(g, pup, func(a *animal.State) { a.Born = animal.BornAt(now, clock.TicksPerDay) })
+	applyNow(g, command.Command{Kind: command.SetAutoSlaughter, Name: "labrador", Mode: 1, Count: 2, X: 1, Y: 0, X2: 0, Y2: -1})
+	for id, category := range map[entity.EntityID]int{old: 1, youngAdult: 1, bonded: 2, pup: 3} {
+		v := viewOf(g, id)
+		if int(v.CullCategory) != category || v.Designated {
+			t.Fatalf("herd projection for %d: %+v", id, v)
+		}
+	}
+	nextCheck := func(g *Game) {
+		now := uint64(g.clock.Now())
+		at := now/clock.TicksPerDay*clock.TicksPerDay + herd.CheckHour*clock.TicksPerHour
+		if at < now {
+			at += clock.TicksPerDay
+		}
+		advance(g, at)
+		g.Step(1)
+	}
+	nextCheck(g)
+	for id, want := range map[entity.EntityID]bool{old: true, youngAdult: false, bonded: false, pup: true} {
+		if got := viewOf(g, id).Designated; got != want {
+			t.Fatalf("daily mark for %d: %v, want %v", id, got, want)
+		}
+	}
+	g = saveLoad(t, g)
+	if rows := g.World().AutoSlaughter; len(rows) != 1 || !rows[0].Detailed || rows[0].MaxTotal != 2 || rows[0].MaxFemales != 0 || rows[0].MaxYoungMales != 0 {
+		t.Fatalf("reloaded herd caps: %+v", rows)
+	}
+	for _, id := range []entity.EntityID{old, pup} {
+		if !viewOf(g, id).Designated {
+			t.Fatalf("pending mark for %d lost on reload", id)
+		}
+	}
+	worked := map[entity.EntityID]bool{}
+	for i := 0; i < 400 && (animalAlive(g, old) || animalAlive(g, pup)); i++ {
+		g.Step(10)
+		g.SetNeeds(ada, needs.Full, needs.Full)
+		if j, ok := g.jobs.Get(ada); ok && j.Kind == job.Slaughter {
+			worked[j.Target] = true
+		}
+		for _, id := range []entity.EntityID{old, youngAdult, bonded, pup} {
+			if animalAlive(g, id) {
+				keepFed(g, id)
+			}
+		}
+	}
+	if animalAlive(g, old) || animalAlive(g, pup) || !worked[old] || !worked[pup] || !animalAlive(g, youngAdult) || !animalAlive(g, bonded) {
+		t.Fatalf("handler did not cull the selected animals: jobs=%v", worked)
+	}
+	nextCheck(g)
+	for _, id := range []entity.EntityID{youngAdult, bonded} {
+		if !animalAlive(g, id) || viewOf(g, id).Designated {
+			t.Fatalf("stable or protected animal %d was marked on the next day", id)
+		}
+	}
+}
+
+// original tuning: legacy per-map policy fixture.
+func TestAutoSlaughterV21CapsMigrateOnEveryMap(t *testing.T) {
+	g, _, _, _, _, _ := twoMaps(t)
+	for _, m := range g.maps {
+		g.mapState = m
+		applyNow(g, command.Command{Kind: command.SetAutoSlaughter, Map: m.id, MapSet: true, Name: "cow", X: 2, Y: 3, X2: 1})
+	}
+	for _, m := range g.maps {
+		if len(m.wl.Herd.Caps) != 1 {
+			t.Fatalf("map %d test setup did not apply both policies", m.id)
+		}
+	}
+	g.mapState = g.view
+	info, state := animalSaveState(t, g)
+	info.Version = 21
+	h, err := loadAnimalStateFile(t, info, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy := herd.Caps{Males: 2, Females: 3, Young: 1, Total: -1, YoungMales: -1, YoungFemales: -1}
+	for _, m := range h.maps {
+		if m.wl.Herd.Caps["cow"] != legacy {
+			t.Fatalf("map %d migrated caps incorrectly: %+v", m.id, m.wl.Herd.Caps)
+		}
+	}
+	reloaded := saveLoad(t, h)
+	if reloaded.StateHash() != h.StateHash() {
+		t.Fatal("migrated two-map state changed on v22 reload")
 	}
 }

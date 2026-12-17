@@ -17,14 +17,15 @@ import (
 
 // The auto-slaughter window (FOOD-5, MAIN_UI_SCREENS Animals): each tame
 // species with a cap on adult males, adult females and young. A cap steps
-// from none (-1) through 0..30; the surplus is slaughtered once a day. It
+// from none (-1) through 0..30 for legacy caps (original tuning);
+// detailed caps use the separate editor. It
 // reads WorldView.AutoSlaughter and sends SetAutoSlaughter.
 
 const (
 	AutoSlaughterBtnID   = "animals.autoslaughter"
 	AutoSlaughterModalID = "colony.autoslaughter"
 	autoW, autoH         = 520, 400
-	autoRowH             = 30
+	autoRowH             = 52 // original tuning: room for detailed policy summaries
 	autoCapMax           = 30
 	autoNameW            = 150
 	autoCellW            = 110
@@ -48,7 +49,9 @@ func AutoSlaughterStepID(species string, field int, up bool) string {
 // autoRow is one species line.
 type autoRow struct {
 	species, label string
-	caps           [3]int // males, females, young; -1 none
+	caps           [3]int // males, females, combined young; -1 none
+	detailed       bool
+	settings       game.AutoSlaughterView
 }
 
 // AutoRows are the tame species and the capped ones, by label.
@@ -66,6 +69,8 @@ func AutoRows(tame []game.AnimalView, caps []game.AutoSlaughterView) []autoRow {
 			by[c.Species] = r
 		}
 		r.caps = [3]int{c.MaxMales, c.MaxFemales, c.MaxYoung}
+		r.detailed = c.Detailed
+		r.settings = c
 	}
 	out := make([]autoRow, 0, len(by))
 	for _, r := range by {
@@ -83,6 +88,18 @@ func StepCap(v int, up bool) (int, bool) {
 	return v - 1, v > -1
 }
 
+// The detailed editor displays both young-sex caps in the combined-young
+// column. A dash means unlimited; the order is male/female.
+func detailedYoungSummary(males, females int) string {
+	cap := func(v int) string {
+		if v < 0 {
+			return "-"
+		}
+		return strconv.Itoa(v)
+	}
+	return cap(males) + "/" + cap(females)
+}
+
 // OpenAutoSlaughter opens the auto-slaughter window.
 func (w Animals) OpenAutoSlaughter() {
 	if !w.live() {
@@ -94,14 +111,16 @@ func (w Animals) OpenAutoSlaughter() {
 	})
 }
 
+// original tuning: row, button and label geometry for the auto-slaughter list.
 func (w Animals) autoBody(body gfx.Rect) {
 	hs := gfx.WithColor(gfx.Label, uikit.Heading)
 	var buf [autoColN]uikit.TableCell
 	list := autoListRect(body)
+	list.H = max(0, list.H-32) // original tuning: navigation below the list
 	for _, h := range autoColumns(w.sh) {
 		w.kit().Label(autoCell(autoCells(buf[:0], list), h.ID).X, body.Y, h.Title, hs)
 	}
-	if w.kit().Button("autoslaughter.back", gfx.Rect{X: body.Right() - 90, Y: body.Y - 2, W: 90, H: 24}, w.sh.T("Animals"), uikit.BtnOpts{Tip: w.sh.T("Back to the Animals window.")}) {
+	if w.kit().Button("autoslaughter.back", gfx.Rect{X: body.Right() - 90, Y: body.Bottom() - 24, W: 90, H: 24}, w.sh.T("Animals"), uikit.BtnOpts{Tip: w.sh.T("Back to the Animals window.")}) {
 		w.CloseQuietly()
 		w.Show("animals")
 		return
@@ -119,24 +138,47 @@ func (w Animals) autoBody(body gfx.Rect) {
 		}
 		cells := autoCells(buf[:0], area.View)
 		sp := autoCell(cells, autoSpecies)
-		w.kit().Label(sp.X, y+5, gfx.Ellipsize(row.label, gfx.Body, float64(sp.W)), gfx.Body)
+		w.kit().Label(sp.X, y+5, gfx.Ellipsize(row.label, gfx.Body, float64(sp.W)-32), gfx.Body)
+		if w.kit().Button(AutoSlaughterDetailsID(row.species),
+			gfx.Rect{X: sp.Right() - 28, Y: y, W: 24, H: 24}, "…",
+			uikit.BtnOpts{Tip: w.sh.T("Detailed herd limits")}) {
+			w.autoOpenDetails(row.species)
+			return
+		}
 		for f := 0; f < 3; f++ {
 			x := cells[1+f].R.X
 			text := w.sh.T("none")
-			if row.caps[f] >= 0 {
+			if row.detailed && f == 2 {
+				text = detailedYoungSummary(row.settings.MaxYoungMales, row.settings.MaxYoungFemales)
+			} else if row.caps[f] >= 0 {
 				text = fmt.Sprint(row.caps[f])
 			}
 			for j, up := range []bool{false, true} {
 				nv, ok := StepCap(row.caps[f], up)
 				bx := x + float32(j)*(autoCellW-26)
 				if w.kit().Button(AutoSlaughterStepID(row.species, f, up), gfx.Rect{X: bx, Y: y, W: 24, H: 24}, map[bool]string{false: "-", true: "+"}[up],
-					uikit.BtnOpts{Disabled: !ok, Reason: w.sh.T("limit")}) {
+					uikit.BtnOpts{Disabled: !ok || row.detailed, Reason: w.sh.T("Use detailed herd limits")}) {
 					c := row.caps
 					c[f] = nv
 					w.sh.Enqueue(command.Command{Kind: command.SetAutoSlaughter, Name: row.species, X: c[0], Y: c[1], X2: c[2]})
 				}
 			}
-			w.kit().Label(x+28, y+5, text, gfx.Body)
+			w.kit().Label(x+28, y+5, uikit.FitText(text, gfx.Body, autoCellW-56), gfx.Body)
+			if row.detailed {
+				w.kit().Tip(AutoSlaughterStepID(row.species, f, true)+".value", gfx.Rect{X: x + 28, Y: y, W: autoCellW - 56, H: 24}, text)
+			}
+		}
+		if row.detailed {
+			allow := func(v bool) string {
+				if v {
+					return w.sh.T("On")
+				}
+				return w.sh.T("Off")
+			}
+			total := autoCapText(w.sh, row.settings.MaxTotal)
+			summary := w.sh.Tf("Total: %s    Allow pregnant: %s    Allow bonded: %s", total, allow(row.settings.AllowPregnant), allow(row.settings.AllowBonded))
+			w.kit().Label(sp.X, y+29, gfx.Ellipsize(summary, gfx.Body, float64(area.View.W)), uikit.DimText())
+			w.kit().Tip(AutoSlaughterDetailsID(row.species)+".summary", gfx.Rect{X: sp.X, Y: y + 27, W: area.View.W, H: 20}, summary)
 		}
 	}
 }
