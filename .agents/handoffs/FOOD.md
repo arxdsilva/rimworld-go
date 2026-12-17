@@ -146,6 +146,13 @@ Player population policies · 2026-12-14 · this commit
 - Changed: the Animals window edits and previews per-species total, adult and young sex limits, with pregnancy and bond protection.
 - Save: v22 initializes legacy caps after every map is imported; the historical v21 fixture and a two-map migration regression cover the change.
 - Boxes: vanilla 18.8 **Population control policies** [x]; Refs #103. FOOD-3 and FOOD-5 stay done.
+## FOOD-3-carcass-meal-conservation
+Partial carcass meals · 2026-12-14 · this commit
+- Changed: an animal's carcass meal debits remaining body nutrition, including nearby wild pack mates; staleness and rot are checked before the meal. A partly eaten corpse stays available for later meals and butchery.
+- Decisions: preserve the established permille yield and existing pack-sharing radius. Quantization below one permille remains a later exact-resource change.
+- Save/HUD: v21 saves retain their existing corpse yield field; a v21 fixture is loaded, consumed and round-tripped. Existing inventory and hunger read models show the remainder.
+- Boxes: **Animal feeding** and **Grazing/foraging** remain complete with stronger carcass regression checks.
+- Open: exact sub-permille body resources are separate, as in the pending feeding stack.
 
 ## FOOD-3-browse-growth-conservation
 Plant browse growth conservation · 2026-12-14 · this commit
@@ -162,3 +169,10 @@ Detailed animal population policies stay on their opening map · 2026-12-16 · P
 - Proof: a real input journey switches maps with `]` during an edited draft, verifies that no action reaches the other map, then reopens and applies on the original map; the window-level regression checks the modal transition and map-bound command.
 - Boxes: FOOD-3 population policy and FOOD-5 Animals UI remain complete, with cross-map policy isolation verified.
 - Open: none within the detailed policy editor's map lifecycle.
+## FOOD-3-carcass-offer-remaining-nutrition
+Tame animals choose carcasses by remaining nutrition · 2026-12-16 · PR #598
+- Changed: carcass offer scoring uses the stack's actual remaining nutrition, including partially consumed butcher yield, while keeping the animal's existing full-food cap.
+- Decisions: equal-distance choices prefer more available food; distance, source tier, reservations and ingestion remain unchanged.
+- Proof: the tame carnivore regression presents two equally distant carcasses, with the lower-ID carcass nearly depleted, and checks that the animal starts feeding from the fuller one.
+- Boxes: FOOD-3 partial carcass meal conservation remains complete, with food choice consistent with stored yield.
+- Open: none within the remaining-nutrition score.

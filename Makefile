@@ -101,6 +101,14 @@ test-unit:
 test-golden:  ## TestScaleGolden under -race at full ticks (its own CI job)
 	go test -race -count=1 -v -timeout 15m ./internal/application/game/scalegolden/
 
+# The headless benchmarks: everything but the Ebitengine renderer and the CLIs.
+# .github/workflows/codspeed.yml runs the same packages under CodSpeed.
+BENCH_PKGS := ./internal/application/... ./internal/domain/... ./internal/platform/... ./internal/adapters/outbound/... ./pkg/...
+
+.PHONY: bench
+bench:  ## the headless benchmarks CodSpeed runs on every pull request (BENCH=<regexp> to narrow)
+	go test -run '^$$' -bench '$(or $(BENCH),.)' -timeout 30m $(BENCH_PKGS)
+
 .PHONY: simulate
 simulate:
 	go run ./cmd/simulate --seed 1 --ticks 100 --width 20 --height 20
