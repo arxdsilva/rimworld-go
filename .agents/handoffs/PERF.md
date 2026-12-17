@@ -266,7 +266,7 @@ Idle turrets, mortars and rocket batteries are not stepped (40.1) · 2026-12-02 
 - Open: a mortar's look still covers the whole map (`mortarScanR`); the foe index of #564 could shorten it.
 
 ## PERF-018-performance-acceptance
-Performance acceptance tests for §40.6: colony, 100k, 1024 map, heap and scan budgets · 2026-11-30 · pending
+Performance acceptance tests for §40.6: colony, 100k, 1024 map, heap and scan budgets · 2026-11-30 · e5629bed4
 - Changed: new `scenario/perf` package (100/500/1,000-colonist budgets, long-run heap, `BenchmarkColony`), `scenario.BuildCrowded` with 100k-item and 1024x1024 tests, `game.TestNoFullScans`, and `internal/testkit/perfgate`. Test-only counters: `component.Probe` via `Store.SetProbe`, `animalstate.Registry.SetProbe`. Measured: 100c best tick 0.154 ms (spec 2 ms), 500c frame p99 about 2.2-3.4 ms (16.67 ms).
 - Decisions: budgets are fixed from a measured baseline before an assertion first runs (consts in `scenario/perf/colony_test.go`). Wall-clock tests are opt-in (`RIMWORLD_TIMING=1`, never under `-short` or `-race`); heavy variants need `RIMWORLD_SCALE=1`. The scan test counts probe hits per tick and keeps an allowlist, so a new full scan fails CI.
 - Limits: no SOLID budget line raised.
