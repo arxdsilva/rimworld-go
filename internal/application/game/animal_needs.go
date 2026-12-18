@@ -511,7 +511,7 @@ func (g *Game) findTameFeed(id entity.EntityID, a *animal.State, pos Position, d
 				b.Offer(animal.TierFeed, t, 0, d, meal(animal.StackNutrition(st)), forage.RankCarcass)
 			case !st.Rotten() && animal.FeedValue(diet, st.Kind) > 0:
 				t.Kind = animal.FeedItem
-				per := g.portion(a, now, animal.Meal(a.Species, animal.FeedValue(diet, st.Kind)))
+				per := g.portion(a, now, animal.Meal(a.Species, animal.StackFeedValue(diet, st)))
 				b.Offer(animal.FoodTier(st.Kind), t, 0, d, min(per*st.Qty, need), forage.RankItem)
 			}
 			return true
@@ -536,7 +536,7 @@ func (g *Game) findTameFeed(id entity.EntityID, a *animal.State, pos Position, d
 			}
 			if diet == animal.Dendrovore {
 				t.Kind = animal.FeedTree
-				if food := forage.TreeFood(p); food > 0 {
+				if food := forage.TreeFood(p); food > 0 && !p.Cut {
 					b.Offer(animal.TierFeed, t, 0, weapon.Distance(pos.X, pos.Y, p.X, p.Y), meal(food), forage.RankPlant)
 				}
 			} else if _, food := forage.BrowseBite(p, true); food > 0 {
@@ -797,7 +797,7 @@ func (g *Game) eat(id entity.EntityID, a *animal.State, t animal.FeedTarget, now
 		return
 	case animal.FeedItem:
 		st, _ := g.stacks.Get(t.ID)
-		per := g.portion(a, now, animal.Meal(a.Species, animal.FeedValue(diet, st.Kind)))
+		per := g.portion(a, now, animal.Meal(a.Species, animal.StackFeedValue(diet, st)))
 		if per <= 0 {
 			return
 		}
