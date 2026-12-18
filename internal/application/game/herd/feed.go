@@ -73,16 +73,18 @@ func (f *Feed) failed(aid entity.EntityID, now uint64) {
 	f.retry[aid] = now + FeedRetry
 }
 
-// portions is how many of food kind k lift animal a to FeedStop.
-func portions(h Host, a animal.State, k item.Kind) int {
-	per := animal.Meal(a.Species, animal.FeedValue(animal.EcologyOf(a.Species).Diet, k))
-	if !grown(h, a, h.Now()) {
-		per *= animal.YoungMeal
-	}
-	if per <= 0 {
+// portions is the fewest items of stack st that lift animal a to FeedStop,
+// counted the way eat credits a carried stack (one MealAt for all of it).
+func portions(h Host, a animal.State, st item.Stack) int {
+	days, v := ageDays(h, a, h.Now()), animal.StackFeedValue(animal.EcologyOf(a.Species).Diet, st)
+	if animal.MealAt(a.Species, days, v) <= 0 {
 		return 1
 	}
-	return max((animal.FeedStop-a.Food+per-1)/per, 1)
+	n := 1
+	for animal.MealAt(a.Species, days, v*n) < animal.FeedStop-a.Food {
+		n++
+	}
+	return n
 }
 
 // Do runs one tick of feeding job j: fetch the food, walk beside the
@@ -96,7 +98,7 @@ func (f *Feed) Do(id entity.EntityID, j job.Record) {
 	}
 	food, _ := h.Stack(j.Dest)
 	var there bool
-	if j, there = fetch(h, id, j.Target, j, portions(h, a, food.Kind)); !there {
+	if j, there = fetch(h, id, j.Target, j, portions(h, a, food)); !there {
 		return
 	}
 	st, ok := h.Stack(j.Carry)
