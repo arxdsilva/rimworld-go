@@ -408,3 +408,28 @@ func TestInspiredTamingConsumesOnValidAttempt(t *testing.T) {
 }
 
 func (f *fakeHost) ForeignOwned(entity.EntityID) bool { return false }
+
+// Hand feeding asks for just enough of a stack and credits what that stack
+// feeds: a goose egg feeds more than a chicken's, straw feeds a grazer.
+func TestHandFeedingCountsWhatTheStackFeeds(t *testing.T) {
+	f := newFake()
+	for _, tc := range []struct {
+		name string
+		a    animal.State
+		st   item.Stack
+	}{
+		{"goose eggs", animal.State{Species: animal.Husky, Tame: true, Food: 1000}, item.Stack{Kind: item.Egg, Animal: uint8(animal.Goose)}},
+		{"chicken eggs", animal.State{Species: animal.Husky, Tame: true, Food: 1000}, item.Stack{Kind: item.Egg, Animal: uint8(animal.Chicken)}},
+		{"straw", animal.State{Species: animal.Cow, Tame: true, Food: 1000}, item.Stack{Kind: item.Straw}},
+	} {
+		n := portions(f, tc.a, tc.st)
+		fed, short := tc.a, tc.a
+		tc.st.Qty = n
+		eat(f, &fed, tc.st)
+		tc.st.Qty = n - 1
+		eat(f, &short, tc.st)
+		if fed.Food < animal.FeedStop || n > 1 && short.Food >= animal.FeedStop {
+			t.Errorf("%s: %d portions feed to %d, one fewer to %d (stop %d)", tc.name, n, fed.Food, short.Food, animal.FeedStop)
+		}
+	}
+}

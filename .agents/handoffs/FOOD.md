@@ -157,7 +157,7 @@ Animal feeding conservation · 2026-12-14 · this commit
 
 ## FOOD-3-6-nutrition-and-reproduction
 Animal metabolism and gestation · 2026-12-14 · this commit
-- Changed: use species food capacity and nutritional requirements for dogs; age factors adjust consumption. Cancel ineligible mating pairs; nutrition controls gestation, and persistent starvation or injury enables scheduled pregnancy-loss checks.
+- Changed: use species food capacity and nutritional requirements for dogs; age factors adjust consumption. Cancel ineligible mating pairs; nutrition controls gestation, and persistent starvation or injury enables scheduled pregnancy-loss checks. Hand feeding asks for and credits what the carried stack feeds (a layer's egg, straw for grazers); a mother starving at her due tick keeps the loss checks.
 - Sources: Saturation, Husky, Labrador retriever, Yorkshire terrier and Animals (FOOD-3); Ailments (FOOD-6). The existing tick distribution and risk interval are original tuning.
 - Save: no new persisted fields. Existing pregnancy and mating state retain their representation.
 - Boxes: existing FOOD-3 and FOOD-6 regression coverage strengthened. The juvenile meal expectation follows the published 75% capacity.

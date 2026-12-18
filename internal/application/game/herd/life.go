@@ -117,7 +117,7 @@ func (l Life) advancePregnancy(id entity.EntityID, a *animal.State, now uint64) 
 	if a.Mated == 0 && now <= a.Pregnant {
 		starved := a.Food == 0 && a.Starving != 0 && now >= a.Starving && now-a.Starving >= animal.StarveEvery
 		injured := a.HP()*100 < animal.BadlyHurt*animal.DefOf(a.Species).MaxHP
-		if now < a.Pregnant && (starved || injured) && (now+uint64(id))%miscarriageEvery == 0 && l.H.Roll(miscarriageMean/miscarriageEvery) == 0 {
+		if (starved || injured) && (now+uint64(id))%miscarriageEvery == 0 && l.H.Roll(miscarriageMean/miscarriageEvery) == 0 {
 			a.Pregnant = 0
 			if a.Tame {
 				pos, _ := l.H.Position(id)

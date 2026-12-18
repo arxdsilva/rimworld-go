@@ -84,3 +84,20 @@ func TestPregnancyRiskUsesScheduledChecks(t *testing.T) {
 		t.Fatalf("got %d risk rolls in one interval, want 1", h.rolls)
 	}
 }
+
+// A mother starving when her litter falls due stays at risk: the paused
+// due tick must not skip the scheduled loss checks.
+func TestStarvedMotherAtDueTickStillRisksLoss(t *testing.T) {
+	t.Parallel()
+	const id entity.EntityID = 7
+	due := uint64(miscarriageEvery*2) - uint64(id) - 5
+	h := &pregnancyHost{}
+	l := Life{H: h}
+	a := animal.State{Species: animal.Goat, Tame: true, Food: 0, Starving: due - animal.StarveEvery, Pregnant: due}
+	for now := due; now < due+miscarriageEvery && a.Pregnant != 0; now++ {
+		l.advancePregnancy(id, &a, now)
+	}
+	if a.Pregnant != 0 || h.rolls != 1 || h.notices != 1 || h.births != 0 {
+		t.Fatalf("starved at due tick: mother %+v host %+v", a, h)
+	}
+}
