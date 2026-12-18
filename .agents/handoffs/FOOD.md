@@ -146,6 +146,14 @@ Player population policies · 2026-12-14 · this commit
 - Changed: the Animals window edits and previews per-species total, adult and young sex limits, with pregnancy and bond protection.
 - Save: v22 initializes legacy caps after every map is imported; the historical v21 fixture and a two-map migration regression cover the change.
 - Boxes: vanilla 18.8 **Population control policies** [x]; Refs #103. FOOD-3 and FOOD-5 stay done.
+
+## FOOD-3-feeding-conservation-review
+Animal feeding conservation · 2026-12-14 · this commit
+- Changed: plant growth and carcass resources are debited on actual meals; stale, forbidden and rotten targets are revalidated. Ordinary omnivores eat harvested food, including milk and eggs, and do not graze.
+- Decisions: retain the legacy permille corpse yield at this stage; exact sub-permille debits are a separate saved-resource change. Existing feed thresholds, sharing radius and integer conversion are original tuning. An egg feeds its layer's egg nutrition. A pen trough defaults to meat unless a penned animal grazes, so hay cannot fill a dog's trough; the trough sweep leaves forbidden stacks alone. Tame tree-eaters skip trees marked for cutting; a frost-stripped tree is food again once its leaves regrow.
+- Save: historical v21 carcass fixture loads; no new saved fields in this change.
+- Boxes: existing FOOD-3 and vanilla **Animal feeding**/**Grazing/foraging** regressions strengthened.
+- Open: exact carcass resource encoding and species metabolism are separate changes.
 ## FOOD-3-carcass-meal-conservation
 Partial carcass meals · 2026-12-14 · this commit
 - Changed: an animal's carcass meal debits remaining body nutrition, including nearby wild pack mates; staleness and rot are checked before the meal. A partly eaten corpse stays available for later meals and butchery.

@@ -41,3 +41,13 @@ func BrowseBite(p plant.Plant, tame bool) (remaining, nutrition int) {
 	}
 	return remaining, animal.BrowseFood * (growth - remaining) / d.GrowTicks
 }
+
+// TreeFood is available only while the target remains a mature living
+// tree in leaf at tick now.
+// original tuning: retain the 50% tree growth threshold.
+func TreeFood(p plant.Plant, now uint64) int {
+	if p.Zone || p.Leafless(now) || !plant.DefOf(p.Species).Trunk || p.Percent() < 50 {
+		return 0
+	}
+	return animal.TreeFood
+}
