@@ -73,13 +73,18 @@ func (f *Feed) failed(aid entity.EntityID, now uint64) {
 	f.retry[aid] = now + FeedRetry
 }
 
-// portions is how many items of stack st lift animal a to FeedStop.
+// portions is the fewest items of stack st that lift animal a to FeedStop,
+// counted the way eat credits a carried stack (one MealAt for all of it).
 func portions(h Host, a animal.State, st item.Stack) int {
-	per := animal.MealAt(a.Species, ageDays(h, a, h.Now()), animal.StackFeedValue(animal.EcologyOf(a.Species).Diet, st))
-	if per <= 0 {
+	days, v := ageDays(h, a, h.Now()), animal.StackFeedValue(animal.EcologyOf(a.Species).Diet, st)
+	if animal.MealAt(a.Species, days, v) <= 0 {
 		return 1
 	}
-	return max((animal.FeedStop-a.Food+per-1)/per, 1)
+	n := 1
+	for animal.MealAt(a.Species, days, v*n) < animal.FeedStop-a.Food {
+		n++
+	}
+	return n
 }
 
 // Do runs one tick of feeding job j: fetch the food, walk beside the
