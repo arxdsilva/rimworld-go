@@ -193,3 +193,27 @@ func TestDogPenTroughRefusesHay(t *testing.T) {
 		t.Fatalf("dog pen trough filter %d", f)
 	}
 }
+
+// A frost-stripped tree is no meal until its leaves grow back; Bare is the
+// regrowth tick, so a tree past it is food again.
+func TestTreeEaterWaitsForLeavesToReturn(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		bare func(now uint64) uint64
+		food bool
+	}{{"leafless", func(now uint64) uint64 { return now + 1<<30 }, false}, {"recovered", func(uint64) uint64 { return 1 }, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			g := feedField(30, 20)
+			tree, _ := g.spawnPlant(plant.Tree, 12, 10, plant.DefOf(plant.Tree).GrowTicks)
+			p, _ := g.plants.Get(tree)
+			p.Bare = tc.bare(uint64(g.clock.Now()))
+			g.plants.Set(tree, p)
+			id := hungryTame(t, g, "timbergnaw", 10, 10, "Gnaw")
+			a := firstFeed(g, id, 2*animal.DecideEvery)
+			if got := a.Feed.Kind == animal.FeedTree && a.Feed.ID == tree; got != tc.food {
+				t.Fatalf("tree chosen %v, want %v: %+v", got, tc.food, a.Feed)
+			}
+		})
+	}
+}
