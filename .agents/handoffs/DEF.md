@@ -368,3 +368,9 @@ Ore meteor, Supply drop and Sky song (25.2, #13) · 2026-11-26 · this commit
 - AC-1 (transport pod crash) was already met by RSC-001; this task only verified it.
 - Boxes: checklist "Resource meteorite", "Cargo pod drop" and "Psychic soothe-like temporary positive mood event" are `[x]`. Gap ALLOW F8 is done for cargo pods; quest rewards are open. spec-backlog #13 is completed by this PR.
 - Open: saved `...Until` ticks (song, eclipse, fallout) are not clamped on load (backlog finding).
+
+## EAI-482-manhunter-pack-none-fired
+A manhunter pack that spawns nothing has not fired (#482) · 2026-12-19 · once known
+- Changed: `rage.Rage.ManhunterPack` reports whether any animal came (false with no species, no dry edge tile or no free spawn spot) and `fireIncident` returns it, as `WolfPack` does since #413. A pack that never came is no longer recorded as the last threat, does not start its cooldown, and reports no `on_incident`; `FireIncident("manhunter_pack")` returns false for it. A storyteller manhunter face that spawns nothing brings no fallback raid (the hive swarm and mad animal fallbacks are unchanged).
+- Decisions: the `raid.Story` port, the quest `Manhunters` host and the dev hook keep their signatures; only the incident framework reads the result.
+- Boxes: none: a bug fix, no checklist, spec or gap item; closes #482.

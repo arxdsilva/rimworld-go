@@ -157,11 +157,11 @@ func (r *Rage) Chase(id entity.EntityID, a *animal.State, now uint64) {
 
 // ManhunterPack sends a manhunter pack worth threat points: one
 // grazer or territorial species of the map's biome and season, as many as
-// the points buy (animal.PackSize, EAI-005).
-func (r *Rage) ManhunterPack(points int) {
-	if s, ok := r.h.PickSpecies(ManhunterSpecies); ok {
-		r.packOf(s, animal.PackSize(points, s))
-	}
+// the points buy (animal.PackSize, EAI-005). False: none came (no
+// species, edge tile or free spawn spot).
+func (r *Rage) ManhunterPack(points int) bool {
+	s, ok := r.h.PickSpecies(ManhunterSpecies)
+	return ok && r.packOf(s, animal.PackSize(points, s))
 }
 
 // Pack sends n enraged animals of one season-fitting grazer or
@@ -177,11 +177,12 @@ func (r *Rage) Pack(n int) {
 	r.packOf(s, n)
 }
 
-// packOf sends n enraged animals of species s in from a map edge.
-func (r *Rage) packOf(s animal.Species, n int) {
+// packOf sends n enraged animals of species s in from a map edge; false:
+// none came.
+func (r *Rage) packOf(s animal.Species, n int) bool {
 	ex, ey, ok := r.h.EdgeTile()
 	if !ok {
-		return
+		return false
 	}
 	now := r.h.Now()
 	spawned := 0
@@ -201,13 +202,14 @@ func (r *Rage) packOf(s animal.Species, n int) {
 		}
 	}
 	if spawned == 0 {
-		return
+		return false
 	}
 	name := animal.Plural(s)
 	if spawned == 1 {
 		name = s.Label()
 	}
 	r.h.Threat("Manhunter pack", ex, ey, "A manhunter pack of %d %s is charging the colony!", spawned, name)
+	return true
 }
 
 // ManhunterSpecies: who forms manhunter packs (grazers and territorial

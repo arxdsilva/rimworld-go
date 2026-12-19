@@ -329,8 +329,7 @@ func (g *Game) fireIncident(id incident.ID, pts int, now uint64) (fired bool) {
 	case incident.PredatorPack: // the story's threats (story.go): packs sized by the points (animal.PackSize, EAI-005)
 		return g.raid.Threats.WolfPack(pts)
 	case incident.ManhunterPack:
-		rageOf(g).ManhunterPack(pts)
-		return true
+		return rageOf(g).ManhunterPack(pts) // rage.go: false with no species, edge tile or spawn
 	case incident.HiveSwarm:
 		return g.raid.Hives.Infest() // raid/hive.go (EAI-035): false with no hive spot
 	case incident.Raid: // a ship part, mechanoids or people

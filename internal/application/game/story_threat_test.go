@@ -514,3 +514,35 @@ func TestPredatorPackNoneSpawnedNotFired(t *testing.T) {
 		t.Fatal("the dev hook reported a pack that never came")
 	}
 }
+
+// A manhunter pack with no dry map edge to come in from has not fired
+// either (#482): it is not recorded and reports no on_incident.
+func TestManhunterPackNoneSpawnedNotFired(t *testing.T) {
+	t.Parallel()
+	f := &fakeScripts{}
+	g, _ := threatColony(t, 3, "Summer", 20, func(cfg *Config) { cfg.Scripts = f })
+	w, h := g.grid.Width(), g.grid.Height()
+	for x := range w {
+		for y := range h {
+			if x == 0 || y == 0 || x == w-1 || y == h-1 {
+				g.terr.Set(x, y, terrain.ShallowWater)
+			}
+		}
+	}
+	if _, _, ok := g.edgeTile(); ok {
+		t.Fatal("setup: a dry edge tile is left")
+	}
+	f.events = nil
+	before := len(g.animalIDs)
+	if g.FireIncident("manhunter_pack") {
+		t.Fatal("the dev hook reported a pack that never came")
+	}
+	if _, ok := g.incidents.Last[incident.ManhunterPack]; ok || len(g.animalIDs) != before {
+		t.Fatalf("no pack came but it fired: Last %v, %d animals", g.incidents.Last, len(g.animalIDs)-before)
+	}
+	for _, ev := range f.events {
+		if ev.Hook == scripting.OnIncident {
+			t.Fatalf("on_incident %+v for a pack that never came", ev.Incident)
+		}
+	}
+}
