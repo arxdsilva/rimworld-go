@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Arthur Rodrigues Xavier da Silva
 
-// Package aging is MED-08: deterministic daily onset and hourly condition
+// Package aging is MED-08: deterministic birthday onset and hourly condition
 // progression of chronic ailments, heart attacks and dementia. The colony
 // owns the pawns; Host is what the rules read and write.
 package aging
@@ -145,38 +145,15 @@ func StepIDs(h Host, now uint64, ids []entity.EntityID) {
 	}
 }
 
-// RollDaily performs deterministic daily onset checks.
+// RollDaily performs the daily heart-attack and dementia-wander checks.
+// Age onsets are rolled by Birthday, so a pawn whose biological age does
+// not advance develops no new age condition.
 func RollDaily(h Host, now uint64, policy ...clock.CalendarPolicy) {
 	ids := slices.Clone(h.Pawns())
 	slices.Sort(ids)
 	for _, id := range ids {
 		if !h.Eligible(id) {
 			continue
-		}
-		age := h.Bio(id).AgeYears()
-		for _, ch := range body.Chronics() {
-			// Asthma is checked by the actual biological birthday owner.
-			if ch.Kind == body.CondAsthma {
-				continue
-			}
-			chance := body.OnsetPerDay(ch.Kind, age)
-			if chance <= 0 {
-				continue
-			}
-			if ch.Parts == nil { // a carcinoma: one roll, then a part by coverage
-				if int32(h.Roll(body.OnsetScale)) < chance {
-					Develop(h, id, ch.Kind, -1, now)
-				}
-				continue
-			}
-			for _, p := range ch.Parts {
-				if !h.Body(id).CanDevelop(ch.Kind, p) {
-					continue
-				}
-				if int32(h.Roll(body.OnsetScale)) < chance {
-					Develop(h, id, ch.Kind, int(p), now)
-				}
-			}
 		}
 		if b := h.Body(id); b != nil {
 			if mtb := b.HeartAttackMTB(); mtb > 0 && h.Roll(int(mtb)) == 0 {
@@ -189,18 +166,50 @@ func RollDaily(h Host, now uint64, policy ...clock.CalendarPolicy) {
 	}
 }
 
-// Birthday checks asthma when the native age owner crosses a birthday.
+// Birthday runs when the native age owner crosses a biological birthday:
+// asthma gets its birthday incidence, then each age condition its yearly
+// onset roll at the new age (wiki: Ailments).
 func Birthday(h Host, id entity.EntityID, now uint64) {
-	if !h.Eligible(id) || !body.AsthmaBirthday(int(h.Bio(id).AgeDays), 80*clock.DaysPerYear, h.Roll) {
+	if !h.Eligible(id) {
 		return
 	}
-	v, _ := h.Vital(id)
-	b := h.EnsureBody(id, &v)
-	if b != nil && body.DevelopAsthma(b, now) {
-		h.BodyChanged(id, b, &v)
-		h.UpdateDowned(id, b, &v)
-		x, y := h.Pos(id)
-		h.Message(x, y, "%s has developed asthma.", h.Name(id))
+	bio := h.Bio(id)
+	if body.AsthmaBirthday(int(bio.AgeDays), 80*clock.DaysPerYear, h.Roll) {
+		v, _ := h.Vital(id)
+		b := h.EnsureBody(id, &v)
+		if b != nil && body.DevelopAsthma(b, now) {
+			h.BodyChanged(id, b, &v)
+			h.UpdateDowned(id, b, &v)
+			x, y := h.Pos(id)
+			h.Message(x, y, "%s has developed asthma.", h.Name(id))
+		}
+	}
+	rollOnsets(h, id, bio.AgeYears(), now)
+}
+
+// rollOnsets rolls every age condition once at age years: one roll per
+// part it can start on, or one for a carcinoma, which then picks a part
+// by coverage. Asthma has its own birthday incidence.
+func rollOnsets(h Host, id entity.EntityID, age int, now uint64) {
+	for _, ch := range body.Chronics() {
+		if ch.Kind == body.CondAsthma {
+			continue
+		}
+		chance := body.OnsetPerYear(ch.Kind, age)
+		if chance <= 0 {
+			continue
+		}
+		if ch.Parts == nil {
+			if int32(h.Roll(1000)) < chance {
+				Develop(h, id, ch.Kind, -1, now)
+			}
+			continue
+		}
+		for _, p := range ch.Parts {
+			if h.Body(id).CanDevelop(ch.Kind, p) && int32(h.Roll(1000)) < chance {
+				Develop(h, id, ch.Kind, int(p), now)
+			}
+		}
 	}
 }
 

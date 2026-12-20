@@ -193,3 +193,9 @@ Ground rescue live safety · 2026-11-25 · this commit
 - Tests: unchanged TestExposureSpotRevalidatesLiveFire; own/foreign claims, blocked/out-of-map cells, reroute and terminal failure.
 - Boxes: vanilla **Rescue** [x] annotated; AIL-1 and SIM-063.
 - Open: none within this native regression scope; related presentation gaps remain separate.
+
+## MED-08-aging-birthday-onset
+Age conditions start on biological birthdays · 2026-12-20 · this commit
+- Changed: artery blockage, carcinoma, frail, cataract, bad back, dementia, hearing loss and alzheimers roll their onset once per biological birthday (wiki: Ailments) instead of every day; a pawn whose biological age stands still develops none. The daily roll keeps only heart attacks and dementia wander.
+- Decisions: one roll at the new age per part the condition can start on (one for a carcinoma, part by coverage), at the yearly ‰ chance of `OnsetPerYear`; `OnsetPerDay` removed. Medical stream draw order changes on birthdays and no longer draws daily onset rolls.
+- Boxes: vanilla **Biological aging** stays [-], text updated to the birthday roll.

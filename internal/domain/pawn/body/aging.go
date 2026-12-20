@@ -13,8 +13,8 @@ import (
 // cond_aging.go; this file says when they start, how they grow and how
 // they end.
 //
-//   - Onset. From its wiki onset age a kind may start, rolled once a day
-//     by the game (OnsetPerDay). The yearly chance starts at Base at the
+//   - Onset. From its wiki onset age a kind may start, rolled once on each
+//     biological birthday (OnsetPerYear). The chance starts at Base at the
 //     onset age and rises by Slope a year up to Cap (original tuning; the
 //     wiki's per-age tables are not published as numbers): onsetCurve.
 //   - Permanent kinds (bad back, cataract, frail, dementia, hearing loss)
@@ -206,15 +206,8 @@ func OnsetPerYear(k CondKind, age int) int32 {
 	return min(c.Base+c.Slope*int32(age-c.OnsetAge), c.Cap)
 }
 
-// OnsetScale is the scale of OnsetPerDay: a chance out of a million.
+// OnsetScale is the scale of a birthday incidence: a chance out of a million.
 const OnsetScale = 1_000_000
-
-// OnsetPerDay is the daily chance, out of OnsetScale, that aging kind k
-// starts (on one of its parts) at age years: the yearly chance spread
-// over the year's days.
-func OnsetPerDay(k CondKind, age int) int32 {
-	return OnsetPerYear(k, age) * (OnsetScale / 1000) / clock.DaysPerYear
-}
 
 // CanDevelop reports aging kind k able to start on part p: the part is
 // there and natural, it has no k yet, and for an artery blockage the

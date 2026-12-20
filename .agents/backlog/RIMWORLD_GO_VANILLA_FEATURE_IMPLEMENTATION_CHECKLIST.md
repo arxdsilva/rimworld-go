@@ -1050,7 +1050,7 @@ treatment, and surgery are major colony-management systems.
 
 ## 11.8 Age/chronic conditions
 
--   [-] **Biological aging** (MED-08: age drives chronic onset after wiki onset ages, rolled daily per colonist; no separate biological vs chronological age or age-based body decline beyond the conditions)
+-   [-] **Biological aging** (MED-08: age drives chronic onset after wiki onset ages, rolled once per biological birthday; no separate biological vs chronological age or age-based body decline beyond the conditions)
     -   Age increases.
     -   age can influence health/stat factors.
 -   [x] **Age-related chronic conditions** (MED-08/MED-14: bad back, cataract, frailty, dementia, hearing loss, artery blockage and heart attacks, staged carcinoma and excision, asthma birthday incidence/treatment and Alzheimer's; intact natural organs and installed replacements modify capacity, age/condition stages, care and mood with deterministic progression)

@@ -28,7 +28,7 @@ func (g *Game) phaseMedical() {
 	stepMalnutrition(g, now) // game/diet (FOOD-1)
 	stepToxic(g, now)        // incidents.go (FOOD-6)
 	g.stepDiseases(now)      // disease.go (MED-04)
-	g.stepAging(now)         // aging.go (MED-08): chronic conditions, heart attacks, the daily onset roll
+	g.stepAging(now)         // aging.go (MED-08): chronic conditions, heart attacks, dementia wander
 	g.sweepPatients()        // patients.go (MED-00): the well and the dead leave the index
 	g.stepAnimalHealth(now)
 }

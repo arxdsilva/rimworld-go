@@ -23,15 +23,15 @@ func TestNoChronicBeforeOnsetAge(t *testing.T) {
 			t.Fatalf("%s onset %d, want %d", DefOfCond(c.Kind).Label, c.OnsetAge, onset[c.Kind])
 		}
 		for age := 0; age < c.OnsetAge; age++ {
-			if OnsetPerYear(c.Kind, age) != 0 || OnsetPerDay(c.Kind, age) != 0 {
+			if OnsetPerYear(c.Kind, age) != 0 {
 				t.Fatalf("%s at %d before onset %d", DefOfCond(c.Kind).Label, age, c.OnsetAge)
 			}
 		}
 		if c.Kind == CondAsthma {
-			if OnsetPerYear(c.Kind, c.OnsetAge) != 0 || OnsetPerDay(c.Kind, c.OnsetAge) != 0 {
-				t.Fatal("asthma must use birthday incidence rather than a daily onset curve")
+			if OnsetPerYear(c.Kind, c.OnsetAge) != 0 {
+				t.Fatal("asthma must use birthday incidence rather than the yearly onset curve")
 			}
-		} else if OnsetPerDay(c.Kind, c.OnsetAge) <= 0 {
+		} else if OnsetPerYear(c.Kind, c.OnsetAge) <= 0 {
 			t.Fatalf("%s can start at its onset age", DefOfCond(c.Kind).Label)
 		}
 	}
@@ -54,9 +54,8 @@ func TestOnsetChanceRisesWithAge(t *testing.T) {
 			t.Fatalf("%s rises linearly to its cap: %d", DefOfCond(c.Kind).Label, prev)
 		}
 	}
-	// a 20 ‰ a year chance is 20 000 / 60 a million a day
-	if got := OnsetPerDay(CondBadBack, 41); got != 20*1000/clock.DaysPerYear {
-		t.Fatalf("bad back at 41: %d a million a day", got)
+	if got := OnsetPerYear(CondBadBack, 41); got != 20 {
+		t.Fatalf("bad back at 41: %d ‰ a year", got)
 	}
 }
 
