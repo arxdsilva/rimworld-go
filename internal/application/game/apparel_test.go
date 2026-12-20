@@ -15,6 +15,7 @@ import (
 	"rimworld-go/internal/domain/ai/work"
 	"rimworld-go/internal/domain/animal"
 	"rimworld-go/internal/domain/economy/item"
+	"rimworld-go/internal/domain/economy/quality"
 	"rimworld-go/internal/domain/economy/recipe"
 	"rimworld-go/internal/domain/pawn/health"
 	"rimworld-go/internal/domain/pawn/look"
@@ -504,4 +505,41 @@ func hasLogLine(g *Game, id entity.EntityID, sub string) bool {
 		}
 	}
 	return false
+}
+
+// Dressed for the weather, a colonist still swaps a worn piece for a
+// clearly better one of the same kind lying free (a higher quality),
+// ignores one that is no better, and never swaps back.
+func TestDressUpgradesToBetterQualitySameKind(t *testing.T) {
+	t.Parallel()
+	g, id := dressGame(t, 24, 10, -170)
+	spawn := func(x, y int, l quality.Level) entity.EntityID {
+		sid, _ := g.SpawnStack(item.Parka, 1, x, y)
+		st, _ := g.stacks.Get(sid)
+		st.Quality = quality.Stored(l)
+		g.putStack(sid, st)
+		return sid
+	}
+	spawn(4, 2, quality.Poor)
+	if dressRun(g, 600, func() bool { return wears(g, id, item.Body) == item.Parka }, id); wears(g, id, item.Body) != item.Parka {
+		t.Fatal("setup: the poor parka never went on")
+	}
+	same := spawn(6, 2, quality.Poor)
+	spawn(9, 3, quality.Good)
+	good := quality.Stored(quality.Good)
+	upgraded := func() bool {
+		if j, _ := g.jobs.Get(id); j.Kind == job.Equip && j.Target == same {
+			t.Fatal("set off for a parka no better than the one on")
+		}
+		return g.apparel[id].On[item.Body].Quality == good
+	}
+	if dressRun(g, 60000, upgraded, id); !upgraded() {
+		t.Fatalf("still wearing %+v: want the good parka", g.apparel[id].On[item.Body])
+	}
+	dressRun(g, 3000, func() bool {
+		if j, _ := g.jobs.Get(id); j.Kind == job.Equip || g.apparel[id].On[item.Body].Quality != good {
+			t.Fatalf("swapped again after the upgrade: job %v, wearing %+v", j.Kind, g.apparel[id].On[item.Body])
+		}
+		return false
+	}, id)
 }
