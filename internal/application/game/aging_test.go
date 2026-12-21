@@ -4,9 +4,11 @@
 package game
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
+	"rimworld-go/internal/application/game/aging"
 	"rimworld-go/internal/domain/economy/item"
 	"rimworld-go/internal/domain/pawn/body"
 	"rimworld-go/internal/domain/pawn/health"
@@ -51,24 +53,55 @@ func agingConds(g *Game, id entity.EntityID) []body.Condition {
 	return out
 }
 
-// rollDays runs the daily aging roll n times (one a day), with the
-// hourly step at each day's end.
+// rollDays ages the colony n biological days: the daily aging roll, a
+// day of age for each colonist with the birthday roll when it reaches a
+// whole year, and the hourly step at each day's end.
 func rollDays(g *Game, n int) {
+	ids := slices.Clone(agingHost{g}.Pawns())
+	slices.Sort(ids)
 	for d := 1; d <= n; d++ {
 		now := uint64(d) * clock.TicksPerDay
 		g.rollAging(now)
+		for _, id := range ids {
+			p := g.sk.bios[id]
+			p.AgeDays++
+			g.sk.bios[id] = p
+			if p.AgeDays%clock.DaysPerYear == 0 {
+				aging.Birthday(agingHost{g}, id, now)
+			}
+		}
 		g.stepAgingConds(now)
+	}
+}
+
+// TestNoOnsetWithoutBirthday: the daily roll never starts an age
+// condition, so a colonist whose biological age stands still keeps a
+// clean body however many calendar days pass.
+func TestNoOnsetWithoutBirthday(t *testing.T) {
+	t.Parallel()
+	g, ids := agingColony(t, 3, 6, 85)
+	for d := 1; d <= 3000; d++ {
+		now := uint64(d) * clock.TicksPerDay
+		g.rollAging(now)
+		g.stepAgingConds(now)
+	}
+	for _, id := range ids {
+		if c := agingConds(g, id); len(c) != 0 {
+			t.Fatalf("an 85-year-old who never had a birthday developed %+v", c)
+		}
 	}
 }
 
 func TestNoChronicBeforeOnsetAge(t *testing.T) {
 	t.Parallel()
-	g, ids := agingColony(t, 3, 6, 20) // before every age-gated onset; asthma can occur at any age
-	rollDays(g, 3000)
+	// ten birthdays from 11 to 20, all before every age-gated onset;
+	// asthma can occur at any age
+	g, ids := agingColony(t, 3, 6, 10)
+	rollDays(g, 10*clock.DaysPerYear)
 	for _, id := range ids {
 		for _, c := range agingConds(g, id) {
 			if c.Kind != body.CondAsthma {
-				t.Fatalf("a 20-year-old developed an age-gated condition: %+v", c)
+				t.Fatalf("a colonist under 21 developed an age-gated condition: %+v", c)
 			}
 		}
 	}

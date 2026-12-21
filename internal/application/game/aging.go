@@ -22,7 +22,7 @@ func (g *Game) stepAgingConds(now uint64) {
 	aging.StepIDs(agingHost{g}, now, ownPatients(g))
 }
 
-// rollAging retains the historical hourly test entrypoint for daily onset.
+// rollAging is the test entrypoint for the daily heart-attack and dementia rolls.
 func (g *Game) rollAging(now uint64) {
 	aging.RollDaily(agingHost{g}, now, g.clock.Calendar())
 }
