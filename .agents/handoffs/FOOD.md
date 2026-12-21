@@ -154,6 +154,13 @@ Animal feeding conservation · 2026-12-14 · this commit
 - Save: historical v21 carcass fixture loads; no new saved fields in this change.
 - Boxes: existing FOOD-3 and vanilla **Animal feeding**/**Grazing/foraging** regressions strengthened.
 - Open: exact carcass resource encoding and species metabolism are separate changes.
+
+## FOOD-3-6-nutrition-and-reproduction
+Animal metabolism and gestation · 2026-12-14 · this commit
+- Changed: use species food capacity and nutritional requirements for dogs; age factors adjust consumption. Cancel ineligible mating pairs; nutrition controls gestation, and persistent starvation or injury enables scheduled pregnancy-loss checks. Hand feeding asks for the fewest items that reach the stop, counted as the meal is credited (a layer's egg); a mother starving at her due tick keeps the loss checks.
+- Sources: Saturation, Husky, Labrador retriever, Yorkshire terrier and Animals (FOOD-3); Ailments (FOOD-6). The existing tick distribution and risk interval are original tuning.
+- Save: no new persisted fields. Existing pregnancy and mating state retain their representation.
+- Boxes: existing FOOD-3 and FOOD-6 regression coverage strengthened. The juvenile meal expectation follows the published 75% capacity.
 ## FOOD-3-carcass-meal-conservation
 Partial carcass meals · 2026-12-14 · this commit
 - Changed: an animal's carcass meal debits remaining body nutrition, including nearby wild pack mates; staleness and rot are checked before the meal. A partly eaten corpse stays available for later meals and butchery.
