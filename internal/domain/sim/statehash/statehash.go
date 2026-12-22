@@ -30,6 +30,13 @@ func Of(v any) uint64 {
 	return Bytes(e.buf)
 }
 
+// Flat is a struct that hashes as one flat struct of these fields, in
+// this order, instead of its own: a type that groups fields it once held
+// directly keeps its hash.
+type Flat interface{ HashFields() []reflect.StructField }
+
+var flatType = reflect.TypeFor[Flat]()
+
 // encoder appends a canonical encoding to buf. sparse (OfFields) encodes
 // structs as their non-zero exported fields by name and arrays without
 // trailing zero elements, so a field or array slot appended at its zero
@@ -104,24 +111,34 @@ func (e *encoder) value(v reflect.Value) {
 		e.value(v.Elem())
 	case reflect.Struct:
 		t := v.Type()
-		for i := 0; i < v.NumField(); i++ {
-			if !t.Field(i).IsExported() {
-				continue
+		if t.Implements(flatType) {
+			for _, f := range v.Interface().(Flat).HashFields() {
+				e.field(f.Name, v.FieldByIndex(f.Index))
 			}
-			if e.sparse {
-				if isZero(v.Field(i)) {
-					continue
+		} else {
+			for i := 0; i < v.NumField(); i++ {
+				if t.Field(i).IsExported() {
+					e.field(t.Field(i).Name, v.Field(i))
 				}
-				e.tag(2)
-				e.value(reflect.ValueOf(t.Field(i).Name))
 			}
-			e.value(v.Field(i))
 		}
 		if e.sparse {
 			e.tag(3)
 		}
 	default: // func, chan, unsafe pointer: not state
 	}
+}
+
+// field encodes a struct field; sparse skips a zero one and names the rest.
+func (e *encoder) field(name string, v reflect.Value) {
+	if e.sparse {
+		if isZero(v) {
+			return
+		}
+		e.tag(2)
+		e.value(reflect.ValueOf(name))
+	}
+	e.value(v)
 }
 
 func (e *encoder) mapValue(v reflect.Value) {
