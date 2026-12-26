@@ -25,7 +25,7 @@ import (
 // A hive insect roused by an intruder looks only at foes on its hive's
 // ground (Fight.Guards); a struck one, or one with no hive, at the map. The
 // ground is asked for only when it chooses, so it may follow a foe off it
-// until its next look.
+// until its next look, which drops the foe with its path and its bash.
 //
 // Hysteresis: the foe is locked (Memory.Lock); it switches only when the
 // foe is gone, or when, once lockTicks have passed since the lock, another
@@ -153,7 +153,10 @@ func (r *Rage) ThinkManhunter(id entity.EntityID, a *animal.State, now uint64) b
 	held := isFoe(s, a.Target)
 	if (look || !held && a.Mode == animal.Attack) && animal.DefOf(a.Species).Hive {
 		s.Post.X, s.Post.Y, s.Reach = r.h.Guards(id, a.Manhunter)
-		held = held && isFoe(s, a.Target)
+		if held && !isFoe(s, a.Target) { // off its ground: the chase ends, way and bash with it
+			held, a.Path, a.PathI = false, nil, 0
+			r.m.Forget(id)
+		}
 	}
 	if !held {
 		a.Target = 0

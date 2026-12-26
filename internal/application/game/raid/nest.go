@@ -231,14 +231,14 @@ func (hv *Hives) prune(hr *Hive) {
 }
 
 // enrage sets the insects ids on the colony until tick until (a downed one
-// hunts once it stands).
+// hunts once it stands, so it sleeps no more either).
 func (hv *Hives) enrage(ids []entity.EntityID, now, until uint64) {
 	for _, id := range ids {
 		a := hv.w.Animal(id)
 		if !a.Downed && !a.Enraged(now) {
 			rouse(&a, now)
 		}
-		a.Manhunter = until
+		a.Dormant, a.Manhunter = false, until
 		hv.w.SetAnimal(id, a)
 	}
 }

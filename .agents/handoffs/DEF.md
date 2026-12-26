@@ -372,9 +372,9 @@ Ore meteor, Supply drop and Sky song (25.2, #13) · 2026-11-26 · this commit
 ## CBT-11-hive-brood-guard
 A hive's brood guards its hive instead of hunting the whole map · 2026-12-26 · this commit
 - Changed (wiki: Infestation):
-  - the insects of an infestation with a hive lie dormant by it, as the ones it breeds already did, and go for a colonist within 10 tiles, taking on only foes within 14 tiles of the hive;
+  - the insects of an infestation with a hive lie dormant by it, as the ones it breeds already did, and go for a colonist within 10 tiles, taking on only foes within 14 tiles of the hive (one that leaves is dropped on the insect's next decision, with the path to it and any wall it was bashing for it);
   - a blow on the hive or on one of its insects sends the whole brood after the colonists wherever they are; with no blow and nobody in clear sight within 100 tiles of an insect for a while it walks home and lies down;
-  - the brood of a destroyed hive hunts for a day, then wanders.
+  - the brood of a destroyed hive hunts for a day, then wanders; one lying downed hunts once it is up, in what is left of the day.
 - Decisions:
   - a swarm with no hive still hunts for good (wiki: Infestation, "Other infestations"; SIM-019), and so do vault and casket insects;
   - original tuning: let go past 14 tiles (`hiveRelease` 4), 600 ticks with nobody in sight (`hiveAnger`; a look ends the hunt, so up to 60 more), lie down within 3 tiles (`hiveHome`). The day after a destroyed hive is `animal.ManhunterTicks`.
