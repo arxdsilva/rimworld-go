@@ -257,21 +257,26 @@ func (hv *Hives) Guards(id entity.EntityID, until uint64) (x, y, r int) {
 	return 0, 0, 0
 }
 
-// guard rouses hive hr's brood or sends it home.
+// guard rouses hive hr's brood or sends it home. A downed insect sees
+// nobody, but a struck one's deadline still counts: it hunts on if it gets
+// up before then.
 func (hv *Hives) guard(hr *Hive, now uint64) {
 	fresh := now + hiveAnger + hiveEvery
 	anger, reach := uint64(0), hiveAggro
 	for _, id := range hr.Brood {
 		a := hv.w.Animal(id)
-		if a.Downed || !a.Enraged(now) {
+		if !a.Enraged(now) {
+			continue
+		}
+		struck := a.Manhunter != HiveForever
+		if struck {
+			anger = max(anger, a.Manhunter)
+		}
+		if a.Downed {
 			continue
 		}
 		reach = hiveAggro + hiveRelease
-		if a.Manhunter == HiveForever {
-			continue
-		}
-		anger = max(anger, a.Manhunter) // struck
-		if anger < fresh {
+		if struck && anger < fresh {
 			if x, y, _ := hv.h.Pos(id); hv.n.PersonSeen(x, y, hiveSight) {
 				anger = fresh
 			}

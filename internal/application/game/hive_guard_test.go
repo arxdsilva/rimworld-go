@@ -259,6 +259,47 @@ func TestHiveAngerCountsLateSight(t *testing.T) {
 	}
 }
 
+// TestHiveAngerOutlastsDowned: a struck brood all lying downed at a look of
+// the hive keeps its deadline: one up again before then hunts on.
+func TestHiveAngerOutlastsDowned(t *testing.T) {
+	t.Parallel()
+	g, h, ada := nestRig(t)
+	p := g.posOf(ada)
+	ring(g, p.X, p.Y, terrain.Rock) // nobody in sight
+	g.damageBuilding(h.ID, 5)
+	down := func(on bool, ids ...entity.EntityID) {
+		for _, id := range ids {
+			a := animalOf(g, id)
+			a.Downed, a.NextDecide = on, uint64(g.clock.Now())
+			if on {
+				a.NextDecide += 60 // unhurt, it would stand up on its next decision
+			}
+			g.animals.Set(id, a)
+		}
+	}
+	for range 130 { // two looks
+		down(true, h.Brood...)
+		holdAt(g, h, ada, p.X, p.Y, 1)
+		for _, id := range h.Brood {
+			if !animalOf(g, id).Downed {
+				t.Fatalf("insect %d stood up", id)
+			}
+		}
+	}
+	bug := h.Brood[0]
+	for range 120 {
+		down(false, bug)
+		down(true, h.Brood[1:]...)
+		holdAt(g, h, ada, p.X, p.Y, 1)
+	}
+	if a := animalOf(g, bug); !a.Enraged(uint64(g.clock.Now())) || a.Target != ada {
+		t.Fatalf("up again, the insect hunts no one: manhunter until %d at %d, target %d", a.Manhunter, g.clock.Now(), a.Target)
+	}
+	down(false, h.Brood...)
+	holdAt(g, h, ada, p.X, p.Y, 1500)
+	atHome(t, g, h, "nobody seen since the blow")
+}
+
 // TestHiveDestroyedRousesBrood: a hive smashed at one blow leaves no
 // insect asleep; they hunt for a day, not for good.
 func TestHiveDestroyedRousesBrood(t *testing.T) {
