@@ -9,8 +9,10 @@ import (
 	"rimworld-go/internal/application/game/raid"
 	"rimworld-go/internal/domain/animal"
 	"rimworld-go/internal/domain/combat/weapon"
+	"rimworld-go/internal/domain/pawn/health"
 	"rimworld-go/internal/domain/sim/clock"
 	"rimworld-go/internal/domain/sim/entity"
+	"rimworld-go/internal/domain/world/terrain"
 )
 
 // nestRig is hiveRig with an infestation risen: its hive and the
@@ -49,14 +51,52 @@ func broodOut(g *Game, h raid.Hive) (far, hunting int) {
 	return far, hunting
 }
 
+// atHome fails unless every insect of the hive lies dormant within the 10
+// tiles it guards.
+func atHome(t *testing.T, g *Game, h raid.Hive, when string) {
+	t.Helper()
+	for _, id := range h.Brood {
+		if a := animalOf(g, id); !a.Dormant || hiveDist(g, h, id) > 10 {
+			t.Fatalf("%s: insect %d is not home asleep: dormant %v, %d tiles out", when, id, a.Dormant, hiveDist(g, h, id))
+		}
+	}
+}
+
+// ring puts terrain k on the 8 tiles around (x, y).
+func ring(g *Game, x, y int, k terrain.Type) {
+	for dy := -1; dy <= 1; dy++ {
+		for dx := -1; dx <= 1; dx++ {
+			if dx != 0 || dy != 0 {
+				g.setTerrain(x+dx, y+dy, k)
+			}
+		}
+	}
+}
+
+// stand is a colonist kept on a tile.
+type stand struct {
+	id   entity.EntityID
+	x, y int
+}
+
 // holdAt steps n ticks with colonist id kept at (x, y), unhurt, and
 // returns the farthest an insect got from the hive.
 func holdAt(g *Game, h raid.Hive, id entity.EntityID, x, y, n int) int {
+	return hold(g, h, n, stand{id, x, y})
+}
+
+// hold is holdAt for several colonists.
+func hold(g *Game, h raid.Hive, n int, who ...stand) int {
 	far := 0
-	v, _ := g.vital.Get(id)
+	well := make([]health.Record, len(who))
+	for i, s := range who {
+		well[i], _ = g.vital.Get(s.id)
+	}
 	for range n {
-		g.positions.Set(id, Position{X: x, Y: y})
-		g.vital.Set(id, v)
+		for i, s := range who {
+			g.positions.Set(s.id, Position{X: s.x, Y: s.y})
+			g.vital.Set(s.id, well[i])
+		}
 		g.invalidateCreatures()
 		def4Step(g, 1, 1)
 		d, _ := broodOut(g, h)
@@ -85,36 +125,57 @@ func TestHiveBroodStaysByItsHive(t *testing.T) {
 	if far, hunting := broodOut(g, h); far > 10 || hunting != 0 {
 		t.Fatalf("after loading an older save %d insects hunt, up to %d tiles out", hunting, far)
 	}
+	atHome(t, g, h, "older save")
 }
 
 // TestHiveBroodFightsIntruderNoFlap: the brood goes for a colonist within
-// 10 tiles of its hive, keeps at it a little past that, then lets go, goes
-// home and does not start again for one who stays outside.
+// 10 tiles of its hive, not 11, keeps at it up to 14, lets go at 15, goes
+// home and does not start again for one who stays outside 10.
 func TestHiveBroodFightsIntruderNoFlap(t *testing.T) {
 	t.Parallel()
 	g, h, ada := nestRig(t)
-	holdAt(g, h, ada, h.X+12, h.Y, 200)
-	if _, hunting := broodOut(g, h); hunting != 0 {
-		t.Fatal("12 tiles off, nobody has come near the hive")
-	}
-	holdAt(g, h, ada, h.X+6, h.Y, 200)
+	holdAt(g, h, ada, h.X+11, h.Y, 200)
+	atHome(t, g, h, "a colonist 11 tiles off")
+	holdAt(g, h, ada, h.X+10, h.Y, 200)
 	if _, hunting := broodOut(g, h); hunting != len(h.Brood) {
-		t.Fatalf("%d of %d insects hunt the intruder", hunting, len(h.Brood))
+		t.Fatalf("%d of %d insects hunt an intruder 10 tiles off", hunting, len(h.Brood))
 	}
 	if g.lastHit[ada].Tick == 0 {
 		t.Fatal("no insect struck the intruder")
 	}
-	holdAt(g, h, ada, h.X+12, h.Y, 200)
+	holdAt(g, h, ada, h.X+14, h.Y, 200)
 	if _, hunting := broodOut(g, h); hunting != len(h.Brood) {
-		t.Fatal("the brood gave up a step past its range")
+		t.Fatalf("14 tiles off, %d of %d insects still hunt", hunting, len(h.Brood))
 	}
-	holdAt(g, h, ada, h.X+30, h.Y, 1500)
-	if far, hunting := broodOut(g, h); hunting != 0 || far > 10 {
-		t.Fatalf("the intruder left: %d insects still hunt, up to %d tiles from home", hunting, far)
+	holdAt(g, h, ada, h.X+15, h.Y, 1500)
+	atHome(t, g, h, "the intruder 15 tiles off")
+	holdAt(g, h, ada, h.X+11, h.Y, 200)
+	atHome(t, g, h, "the intruder back at 11 tiles")
+}
+
+// TestHiveBroodKeepsToItsGround: a colonist shut in by rock near the hive
+// keeps the brood up, but it cannot get at them: it never turns on one far
+// away instead.
+func TestHiveBroodKeepsToItsGround(t *testing.T) {
+	t.Parallel()
+	g, h, ada := nestRig(t)
+	bo, err := g.SpawnNamedPawn(h.X+7, h.Y+2, "Bo")
+	if err != nil {
+		t.Fatal(err)
 	}
-	holdAt(g, h, ada, h.X+12, h.Y, 200)
-	if _, hunting := broodOut(g, h); hunting != 0 {
-		t.Fatal("the brood woke again for a colonist out of its range")
+	ring(g, h.X+7, h.Y+2, terrain.Rock)
+	p := g.posOf(ada)
+	far := hold(g, h, 1500, stand{ada, p.X, p.Y}, stand{bo, h.X + 7, h.Y + 2})
+	if _, hunting := broodOut(g, h); hunting != len(h.Brood) {
+		t.Fatalf("%d of %d insects are up for the colonist near by", hunting, len(h.Brood))
+	}
+	for _, id := range h.Brood {
+		if a := animalOf(g, id); a.Target == ada {
+			t.Fatalf("insect %d hunts the colonist %d tiles from its hive", id, hiveDist(g, h, ada))
+		}
+	}
+	if far > 14 {
+		t.Fatalf("an insect went %d tiles from its hive", far)
 	}
 }
 
@@ -142,6 +203,59 @@ func TestHiveStruckRousesBrood(t *testing.T) {
 		if far, hunting := broodOut(g, h); hunting != 0 || far > 10 {
 			t.Fatalf("%s struck: nobody in sight, yet %d insects hunt, up to %d tiles out", name, hunting, far)
 		}
+		atHome(t, g, h, name+" struck, nobody left")
+	}
+}
+
+// TestHiveAngerSeesAnyone: a struck brood hunts on while it sees anyone,
+// not only the colonist it is after: here one hidden in rock near by,
+// while the other stands in plain sight on an islet. With both hidden it
+// gives up.
+func TestHiveAngerSeesAnyone(t *testing.T) {
+	t.Parallel()
+	for _, seen := range []bool{true, false} {
+		g, h, ada := nestRig(t)
+		bo, err := g.SpawnNamedPawn(h.X+16, h.Y+2, "Bo")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ring(g, h.X+16, h.Y+2, terrain.Rock)
+		p, moat := g.posOf(ada), terrain.DeepWater
+		if !seen {
+			moat = terrain.Rock
+		}
+		ring(g, p.X, p.Y, moat)
+		who := []stand{{ada, p.X, p.Y}, {bo, h.X + 16, h.Y + 2}}
+		g.damageBuilding(h.ID, 5)
+		hold(g, h, 300, who...)
+		for _, id := range h.Brood {
+			if a := animalOf(g, id); a.Target != bo {
+				t.Fatalf("insect %d is after %d, not the nearer Bo", id, a.Target)
+			}
+		}
+		hold(g, h, 900, who...)
+		if _, hunting := broodOut(g, h); seen && hunting != len(h.Brood) || !seen && hunting != 0 {
+			t.Fatalf("somebody in sight: %v, and %d of %d insects hunt", seen, hunting, len(h.Brood))
+		}
+	}
+}
+
+// TestHiveAngerCountsLateSight: a colonist who comes into sight after the
+// last look within the 600 ticks keeps the struck brood hunting.
+func TestHiveAngerCountsLateSight(t *testing.T) {
+	t.Parallel()
+	g, h, ada := nestRig(t)
+	p := g.posOf(ada)
+	ring(g, p.X, p.Y, terrain.Rock)
+	for (uint64(g.clock.Now())+uint64(h.ID))%60 != 30 { // the hive looks at 0
+		holdAt(g, h, ada, p.X, p.Y, 1)
+	}
+	g.damageBuilding(h.ID, 5)
+	holdAt(g, h, ada, p.X, p.Y, 575) // the last look was at 570
+	ring(g, p.X, p.Y, terrain.Soil)
+	holdAt(g, h, ada, p.X, p.Y, 120)
+	if _, hunting := broodOut(g, h); hunting != len(h.Brood) {
+		t.Fatalf("%d of %d insects hunt the colonist who came into sight", hunting, len(h.Brood))
 	}
 }
 

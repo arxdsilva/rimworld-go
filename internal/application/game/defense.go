@@ -188,11 +188,9 @@ func (g *Game) damageBuilding(id entity.EntityID, dmg int) {
 	if b.Kind.BurstsWhenDestroyed() {
 		g.combat.Turrets.Hurt(id, b, before) // combat/turret_fuse.go (MAP-21)
 	}
-	if b.Kind == construction.HiveMound {
-		g.raid.Hives.Struck(id, uint64(g.clock.Now())) // raid/nest.go: its brood hunts
-	}
 	if b.Ancient || b.Hostile { // raid/defend.go (MAP-17): a blow on the compound, behind its shut doors
 		g.raid.Raiders.Alarm(uint64(g.clock.Now()))
+		g.raid.Hives.Struck(id, uint64(g.clock.Now())) // raid/nest.go: a hive mound's brood hunts
 	}
 	if b.Kind == construction.ShipPart { // raid/shippart.go (DEF-4): its guards wake; broken, it leaves salvage
 		defer g.raid.Ships.Hit(id, b.HP() <= 0, uint64(g.clock.Now()))

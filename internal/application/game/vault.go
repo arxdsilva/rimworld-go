@@ -323,10 +323,8 @@ func (g *Game) breachVault(v *vaultSave) {
 		if !ok || a.Dead() {
 			continue
 		}
-		if a.Dormant {
-			raid.Wake(&a, uint64(g.clock.Now()))
-			g.animals.Set(id, a)
-		}
+		raid.Wake(&a, uint64(g.clock.Now()))
+		g.animals.Set(id, a)
 		woke++
 	}
 	g.invalidateCreatures()

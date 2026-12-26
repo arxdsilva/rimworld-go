@@ -372,15 +372,17 @@ Ore meteor, Supply drop and Sky song (25.2, #13) · 2026-11-26 · this commit
 ## CBT-11-hive-brood-guard
 A hive's brood guards its hive instead of hunting the whole map · 2026-12-26 · this commit
 - Changed (wiki: Infestation):
-  - the insects of an infestation with a hive lie dormant by it, as the ones it breeds already did, and go for a colonist within 10 tiles;
-  - a blow on the hive or on one of its insects sends the whole brood after the colonists wherever they are; with no blow and no foe in sight within 100 tiles for a while it walks home and lies down;
+  - the insects of an infestation with a hive lie dormant by it, as the ones it breeds already did, and go for a colonist within 10 tiles, taking on only foes within 14 tiles of the hive;
+  - a blow on the hive or on one of its insects sends the whole brood after the colonists wherever they are; with no blow and nobody in clear sight within 100 tiles of an insect for a while it walks home and lies down;
   - the brood of a destroyed hive hunts for a day, then wanders.
 - Decisions:
   - a swarm with no hive still hunts for good (wiki: Infestation, "Other infestations"; SIM-019), and so do vault and casket insects;
-  - original tuning: let go past 14 tiles (`hiveRelease` 4), 600 ticks with no foe in sight (`hiveAnger`), lie down within 3 tiles (`hiveHome`). The day after a destroyed hive is `animal.ManhunterTicks`.
-- Hot path: nothing per tick; the hive's existing 60-tick look reads its brood, plus one sight line per hunting insect while it is struck. Dormant insects skip the animal brain.
-- Save: no new field. The insect's saved `Manhunter` deadline holds the state: `raid.HiveForever` against an intruder, a tick that passes once struck. An older save's hunting brood goes home once the hive has looked.
-- Limits: package `game` is 5 lines smaller (53122 → 53117): `Game.wakeDormant` was a copy of raid's `wake`, now the one `raid.Wake`.
+  - original tuning: let go past 14 tiles (`hiveRelease` 4), 600 ticks with nobody in sight (`hiveAnger`; a look ends the hunt, so up to 60 more), lie down within 3 tiles (`hiveHome`). The day after a destroyed hive is `animal.ManhunterTicks`.
+- Hot path: a hunting hive insect finds its hive in the hive list each tick (`Hives.Guards`); other animals pay nothing. The hive's existing 60-tick look reads its brood, and while it is struck asks the creature index for anybody in sight, stopping at the first (`crowd.Index.Any`). Dormant insects skip the animal brain.
+- Save: no new field. The insect's saved `Manhunter` deadline holds the state: `raid.HiveForever` against an intruder, a tick that passes once struck. An older save's hunting brood counts as roused by an intruder: it keeps to the hive's ground from the first tick and goes home on the first look with no colonist within 14 tiles.
+- Limits: package `game` is 1 line smaller (53122 → 53121): `Game.wakeDormant` was a copy of raid's `wake`, now the one `raid.Wake`.
 - HUD: no new view; the inspector already shows an insect as Dormant or manhunter.
-- Boxes: checklist 24.6 **Insect hostile AI** stays `[x]`, its text extended.
-- Open: only the struck hive's own brood is roused, not that of hives spread from it; the 10-tile trigger ignores walls (`ColonistNear`, since CBT-4) and sees colonists only.
+- Boxes: checklist 24.6 **Insect hostile AI** stays `[x]`, its text extended. spec-backlog: none (no such issue covers 24.6, whose items were all ticked already).
+- Open (no issue yet):
+  - only the struck hive's own brood is roused, not that of hives spread from it;
+  - the 10-tile trigger ignores walls (`ColonistNear`, since CBT-4) and sees colonists only.

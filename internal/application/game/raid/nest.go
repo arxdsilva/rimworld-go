@@ -25,14 +25,17 @@ import (
 // The brood waits dormant (the animal brain leaves it be) until woken.
 //
 // Guarding. wiki: Infestation: a colonist within 10 tiles of the hive
-// rouses its brood, which lets go once nobody is within hiveAggro +
-// hiveRelease (hysteresis: TestHiveBroodFightsIntruderNoFlap). A blow on
-// the hive or on one of its insects sends the brood after the colonists
-// wherever they are, until it has taken no blow and seen no foe within 100
-// tiles for hiveAnger. Then it walks home and lies dormant again. The brood
+// rouses its brood, which takes on only foes within hiveAggro + hiveRelease
+// of it and lets go once no colonist is (hysteresis:
+// TestHiveBroodFightsIntruderNoFlap). A blow on the hive or on one of its
+// insects sends the brood after the colonists wherever they are, until it
+// has taken no blow and seen nobody within 100 tiles for hiveAnger. Then it
+// walks home and lies dormant again. The brood
 // of a destroyed hive hunts for a day, then wanders like any animal. An
 // insect's Manhunter deadline tells the two apart: HiveForever against an
-// intruder (each look decides), a tick that passes once struck.
+// intruder (each look decides), a tick that passes once struck. That tick
+// is one look past hiveAnger, so a look always ends the hunt, never the
+// clock between two: whoever came into sight since the last look counts.
 
 // Nest is what hive mounds need from the game (value only).
 type Nest interface {
@@ -43,6 +46,9 @@ type Nest interface {
 	InfestationWeight(x, y int) int
 	// PlaceHive raises a hive mound on (x, y) (0: no room).
 	PlaceHive(x, y int) entity.EntityID
+	// PersonSeen: somebody (a colonist, a visitor, a raider) stands within
+	// Chebyshev r of (x, y) in clear sight of it.
+	PersonSeen(x, y, r int) bool
 	// HiveStands: hive mound id still stands.
 	HiveStands(id entity.EntityID) bool
 }
@@ -58,11 +64,11 @@ const (
 	// hiveAggro: the brood wakes when a colonist comes this close (wiki:
 	// Infestation, 10).
 	hiveAggro = 10
-	// hiveSight: a struck brood hunts on while it sees its foe this close
-	// (wiki: Infestation, 100).
+	// hiveSight: a struck brood hunts on while an insect sees anybody this
+	// close (wiki: Infestation, 100).
 	hiveSight = 100
 	// hiveRelease is how far past hiveAggro a roused brood still fights;
-	// hiveAnger the ticks a struck brood hunts with no foe in sight;
+	// hiveAnger the ticks a struck brood hunts with nobody in sight;
 	// hiveHome how near its hive an insect lies down. original tuning
 	hiveRelease = 4
 	hiveAnger   = 600
@@ -210,7 +216,7 @@ func (hv *Hives) Struck(id entity.EntityID, now uint64) {
 	for i := range hv.hives {
 		if hr := &hv.hives[i]; hr.ID == id || slices.Contains(hr.Brood, id) {
 			hv.prune(hr)
-			hv.enrage(hr.Brood, now, now+hiveAnger)
+			hv.enrage(hr.Brood, now, now+hiveAnger+hiveEvery)
 			return
 		}
 	}
@@ -237,8 +243,23 @@ func (hv *Hives) enrage(ids []entity.EntityID, now, until uint64) {
 	}
 }
 
+// Guards is the ground insect id, enraged until tick until, keeps to:
+// within r of its hive on (x, y), when an intruder roused it (r 0: the
+// whole map).
+func (hv *Hives) Guards(id entity.EntityID, until uint64) (x, y, r int) {
+	if until == HiveForever {
+		for i := range hv.hives {
+			if hr := &hv.hives[i]; slices.Contains(hr.Brood, id) {
+				return hr.X, hr.Y, hiveAggro + hiveRelease
+			}
+		}
+	}
+	return 0, 0, 0
+}
+
 // guard rouses hive hr's brood or sends it home.
 func (hv *Hives) guard(hr *Hive, now uint64) {
+	fresh := now + hiveAnger + hiveEvery
 	anger, reach := uint64(0), hiveAggro
 	for _, id := range hr.Brood {
 		a := hv.w.Animal(id)
@@ -246,15 +267,18 @@ func (hv *Hives) guard(hr *Hive, now uint64) {
 			continue
 		}
 		reach = hiveAggro + hiveRelease
-		if a.Manhunter != HiveForever { // struck
-			anger = max(anger, a.Manhunter)
-			if hv.sees(id, a.Target) {
-				anger = max(anger, now+hiveAnger)
+		if a.Manhunter == HiveForever {
+			continue
+		}
+		anger = max(anger, a.Manhunter) // struck
+		if anger < fresh {
+			if x, y, _ := hv.h.Pos(id); hv.n.PersonSeen(x, y, hiveSight) {
+				anger = fresh
 			}
 		}
 	}
 	switch {
-	case anger != 0:
+	case anger > now+hiveEvery: // still so on the next look
 		hv.enrage(hr.Brood, now, anger)
 	case hv.m.ColonistNear(hr.X, hr.Y, reach):
 		hv.enrage(hr.Brood, now, HiveForever)
@@ -265,16 +289,6 @@ func (hv *Hives) guard(hr *Hive, now uint64) {
 			}
 		}
 	}
-}
-
-// sees: insect id has foe in clear sight within hiveSight.
-func (hv *Hives) sees(id, foe entity.EntityID) bool {
-	tx, ty, ok := hv.h.Pos(foe)
-	if !ok {
-		return false
-	}
-	x, y, _ := hv.h.Pos(id)
-	return weapon.Distance(x, y, tx, ty) <= hiveSight && hv.m.Line(x, y, tx, ty)
 }
 
 // settle calms insect id (state a), walks it home to hive hr and lays it
