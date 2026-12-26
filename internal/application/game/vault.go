@@ -217,18 +217,6 @@ func (g *Game) spawnDormant(s animal.Species, x, y int) entity.EntityID {
 	return id
 }
 
-// wakeDormant rouses a sleeping defender: from now on it hunts colonists
-// like a hive swarm and never calms down.
-func (g *Game) wakeDormant(a *animal.State) {
-	if !a.Dormant {
-		return
-	}
-	now := uint64(g.clock.Now())
-	a.Dormant = false
-	a.Manhunter, a.Mode = raid.HiveForever, animal.Attack
-	a.NextThink, a.NextDecide = now, now
-}
-
 // vaultTick runs every vault's approach warning and clearing check, every
 // vaultCheckEvery ticks (phaseThreats).
 func (g *Game) vaultTick(now uint64) {
@@ -336,7 +324,7 @@ func (g *Game) breachVault(v *vaultSave) {
 			continue
 		}
 		if a.Dormant {
-			g.wakeDormant(&a)
+			raid.Wake(&a, uint64(g.clock.Now()))
 			g.animals.Set(id, a)
 		}
 		woke++

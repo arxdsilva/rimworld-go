@@ -368,3 +368,19 @@ Ore meteor, Supply drop and Sky song (25.2, #13) · 2026-11-26 · this commit
 - AC-1 (transport pod crash) was already met by RSC-001; this task only verified it.
 - Boxes: checklist "Resource meteorite", "Cargo pod drop" and "Psychic soothe-like temporary positive mood event" are `[x]`. Gap ALLOW F8 is done for cargo pods; quest rewards are open. spec-backlog #13 is completed by this PR.
 - Open: saved `...Until` ticks (song, eclipse, fallout) are not clamped on load (backlog finding).
+
+## CBT-11-hive-brood-guard
+A hive's brood guards its hive instead of hunting the whole map · 2026-12-26 · this commit
+- Changed (wiki: Infestation):
+  - the insects of an infestation with a hive lie dormant by it, as the ones it breeds already did, and go for a colonist within 10 tiles;
+  - a blow on the hive or on one of its insects sends the whole brood after the colonists wherever they are; with no blow and no foe in sight within 100 tiles for a while it walks home and lies down;
+  - the brood of a destroyed hive hunts for a day, then wanders.
+- Decisions:
+  - a swarm with no hive still hunts for good (wiki: Infestation, "Other infestations"; SIM-019), and so do vault and casket insects;
+  - original tuning: let go past 14 tiles (`hiveRelease` 4), 600 ticks with no foe in sight (`hiveAnger`), lie down within 3 tiles (`hiveHome`). The day after a destroyed hive is `animal.ManhunterTicks`.
+- Hot path: nothing per tick; the hive's existing 60-tick look reads its brood, plus one sight line per hunting insect while it is struck. Dormant insects skip the animal brain.
+- Save: no new field. The insect's saved `Manhunter` deadline holds the state: `raid.HiveForever` against an intruder, a tick that passes once struck. An older save's hunting brood goes home once the hive has looked.
+- Limits: package `game` is 5 lines smaller (53122 → 53117): `Game.wakeDormant` was a copy of raid's `wake`, now the one `raid.Wake`.
+- HUD: no new view; the inspector already shows an insect as Dormant or manhunter.
+- Boxes: checklist 24.6 **Insect hostile AI** stays `[x]`, its text extended.
+- Open: only the struck hive's own brood is roused, not that of hives spread from it; the 10-tile trigger ignores walls (`ColonistNear`, since CBT-4) and sees colonists only.
